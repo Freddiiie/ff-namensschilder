@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titel %}Namensschilder{% endblock %} · FF / JF</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% set fonts = url_for('fonts', name='') %}
+<style>{% include "_schild.css" %}</style>
+</head>
+<body class="thema-{{ gr or 'neutral' }}">
+<header class="kopf">
+  <a class="marke" href="{{ url_for('start') }}"><span class="marke-icon">▦</span> Namensschilder</a>
+  <nav class="haupt">
+    <a href="{{ url_for('gruppe', gruppe='FF') }}" class="tab tab-FF {{ 'aktiv' if gr == 'FF' }}">Feuerwehr</a>
+    <a href="{{ url_for('gruppe', gruppe='JF') }}" class="tab tab-JF {{ 'aktiv' if gr == 'JF' }}">Jugendfeuerwehr</a>
+    <a href="{{ url_for('gruppe', gruppe='GAST') }}" class="tab tab-GAST {{ 'aktiv' if gr == 'GAST' }}">Gäste</a>
+  </nav>
+  <nav class="werkzeuge">
+    <a href="{{ url_for('druckliste') }}" class="druck-link {{ 'aktiv' if request.endpoint == 'druckliste' }}">
+      Druckliste <span class="zaehler" id="druck-zaehler">{{ druck_anzahl }}</span></a>
+    <a href="{{ url_for('abzeichen') }}" class="{{ 'aktiv' if request.endpoint == 'abzeichen' }}">Abzeichen</a>
+    <a href="{{ url_for('einstellungen') }}" class="{{ 'aktiv' if request.endpoint == 'einstellungen' }}">Einstellungen</a>
+  </nav>
+</header>
+{% with msgs = get_flashed_messages() %}{% if msgs %}
+<div class="meldungen">{% for m in msgs %}<div class="meldung">{{ m }}</div>{% endfor %}</div>
+{% endif %}{% endwith %}
+<main>{% block content %}{% endblock %}</main>
+<script>
+// Druckliste per Klick umschalten, ohne die Seite neu zu laden
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-druck]');
+  if (!b) return;
+  e.preventDefault();
+  const drin = b.classList.contains('drin');
+  const fd = new FormData();
+  fd.append('ids', b.dataset.druck);
+  fd.append('aktion', drin ? 'weg' : 'hinzu');
+  const r = await fetch('{{ url_for("druckliste_aendern") }}', {method: 'POST', body: fd, headers: {'X-Requested-With': 'fetch'}});
+  const j = await r.json();
+  b.classList.toggle('drin', !drin);
+  b.textContent = drin ? '+ Druckliste' : '✓ auf Druckliste';
+  document.getElementById('druck-zaehler').textContent = j.anzahl;
+});
+</script>
+</body>
+</html>

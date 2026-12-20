@@ -1,0 +1,19 @@
+/* Schild exakt wie die Word-Vorlage: 80 x 19 mm, Foto 15 x 19 mm */
+@font-face { font-family: "Schild"; src: url("{{ fonts }}BerlinTypeOffice-Regular.ttf"); font-weight: normal; }
+@font-face { font-family: "Schild"; src: url("{{ fonts }}BerlinTypeOffice-Bold.ttf"); font-weight: bold; }
+table.schild { border-collapse: collapse; table-layout: fixed; width: 80mm; height: 19mm; background: #fff; color: #000;
+  font-family: "Schild", "Berlin Type Office", "Inter", "DejaVu Sans", Arial, sans-serif; }
+table.schild td { border: 0.6pt solid #000; padding: 0; height: 9.5mm; text-align: center; vertical-align: middle; overflow: hidden; }
+table.schild td.foto { width: 15mm; }
+table.schild td.foto img { width: 15mm; height: 19mm; object-fit: cover; display: block; }
+table.schild td.foto img.logo { width: 13mm; height: 17mm; object-fit: contain; margin: 1mm; }
+table.schild td.name { width: 45mm; line-height: 1; white-space: nowrap; }
+table.schild td.dg { width: 9.9mm; }
+table.schild td.dg img { height: 17mm; width: 8.5mm; object-fit: contain; display: block; margin: 0 auto; }
+table.schild td.zusatz { width: 10.1mm; }
+table.schild td.zusatz img { height: 8.2mm; width: 8.2mm; object-fit: contain; display: block; margin: 0 auto; }
+table.schild td.jf { width: 20mm; }
+table.schild td.jf img { height: 8.2mm; width: 18.5mm; object-fit: contain; display: block; margin: 0 auto; }
+table.schild.JF td.name { background: #0070C0; color: #FFC000; }
+table.schild b { font-weight: bold; }
+table.schild img[src=""], table.schild img:not([src]) { visibility: hidden; }

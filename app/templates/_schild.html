@@ -1,0 +1,34 @@
+{% macro fs(text) -%}{{ 16 if (text or '')|length <= 13 else [9, (16 * 13 / text|length)|round(1)]|max }}pt{%- endmacro %}
+{% macro bild(name, media, cls='', slot='', ph=false) -%}
+{% if name or ph %}<img class="{{ cls }}" {% if slot %}data-slot="{{ slot }}"{% endif %} src="{{ media ~ name if name else '' }}" alt="">{% endif %}
+{%- endmacro %}
+{# r: Mitglied-Zeile (oder dict), media: URL-Präfix, logos: Standard-Logo je Gruppe,
+   ph: leere Bilder als Platzhalter ausgeben (für die Live-Vorschau beim Bearbeiten) #}
+{% macro schild(r, media, logos, ph=false) %}
+{% set links = r.foto or r.logo_bild or logos.get(r.gruppe) %}
+{% set ist_foto = r.foto %}
+<table class="schild {{ r.gruppe }}">
+  {% if r.gruppe == 'JF' %}
+  <tr>
+    <td class="foto" rowspan="2">{{ bild(links, media, '' if ist_foto else 'logo', 'foto', ph=ph) }}</td>
+    <td class="name" data-feld="vorname" style="font-size: {{ fs(r.vorname) }}">{{ r.vorname }}</td>
+    <td class="jf">{{ bild(r.jf_flamme_bild, media, slot='jf_flamme', ph=ph) }}</td>
+  </tr>
+  <tr>
+    <td class="name" data-feld="nachname" style="font-size: {{ fs(r.nachname) }}"><b>{{ r.nachname }}</b></td>
+    <td class="jf">{{ bild(r.jf_spange_bild, media, slot='jf_spange', ph=ph) }}</td>
+  </tr>
+  {% else %}
+  <tr>
+    <td class="foto" rowspan="2">{{ bild(links, media, '' if ist_foto else 'logo', 'foto', ph=ph) }}</td>
+    <td class="name" data-feld="vorname" style="font-size: {{ fs(r.vorname) }}">{{ r.vorname }}</td>
+    <td class="dg" rowspan="2">{{ bild(r.dienstgrad_bild, media, slot='dienstgrad', ph=ph) }}</td>
+    <td class="zusatz">{{ bild(r.masch_bild, media, slot='masch', ph=ph) }}</td>
+  </tr>
+  <tr>
+    <td class="name" data-feld="nachname" style="font-size: {{ fs(r.nachname) }}"><b>{{ r.nachname }}</b></td>
+    <td class="zusatz">{{ bild(r.rd_bild, media, slot='rd', ph=ph) }}</td>
+  </tr>
+  {% endif %}
+</table>
+{% endmacro %}

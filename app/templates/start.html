@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="start">
+  <h1>Was möchtest du tun?</h1>
+  <div class="kacheln">
+    {% for k in ['FF', 'JF', 'GAST'] %}
+    <a class="gruppen-kachel kachel-{{ k }}" href="{{ url_for('gruppe', gruppe=k) }}">
+      <span class="kachel-titel">{{ GRUPPEN[k].name }}</span>
+      <span class="kachel-zahl">{{ stats[k].aktiv }}</span>
+      <span class="kachel-sub">aktive Schilder</span>
+      {% if stats[k].neu %}<span class="kachel-hinweis">{{ stats[k].neu }} neu zu drucken</span>{% endif %}
+    </a>
+    {% endfor %}
+    <a class="gruppen-kachel kachel-druck" href="{{ url_for('druckliste') }}">
+      <span class="kachel-titel">Druckliste</span>
+      <span class="kachel-zahl">{{ druck_anzahl }}</span>
+      <span class="kachel-sub">Schilder vorgemerkt</span>
+    </a>
+  </div>
+</section>
+{% endblock %}

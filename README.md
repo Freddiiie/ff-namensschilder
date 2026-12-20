@@ -1,0 +1,60 @@
+# Namensschilder FF / JF
+
+Kleine Web-App zum Verwalten der Mitglieder von Freiwilliger Feuerwehr, Jugendfeuerwehr und Gästen
+und zum gezielten Drucken der Namensschilder im Layout der bisherigen Word-Vorlagen.
+
+* **Getrennte Bereiche** für Feuerwehr (rot), Jugendfeuerwehr (blau/gelb) und Gäste, jeweils mit Schild-Vorschau.
+* **Druckliste**: Schilder aus allen Bereichen sammeln, dann als PDF drucken.
+  Der Filter **„Neu zu drucken“** zeigt alles, was seit dem letzten Druck geändert wurde.
+* **Abzeichen** (Dienstgrade, Maschinist B/C/C1, RH/RS/NS/NA/RA, Jugendflamme, Leistungsspange, Logos) einmal hochladen, dann per Klick zuweisen.
+* **Import** der alten Word-Dateien über *Einstellungen*.
+* **PDF** mit exakten Maßen wie die Vorlage: Schild 80 × 19 mm, Foto 1,5 × 1,9 cm, 26 Schilder pro A4-Seite.
+  Immer mit **100 % / „Tatsächliche Größe“** drucken.
+
+Technik: ein Container (Python/Flask, SQLite, WeasyPrint). Alle Daten liegen im Volume `namensschilder-daten`.
+
+## Einrichtung mit Dockhand
+
+1. In Dockhand unter *Git* das Repository hinzufügen
+   (privates Repo: Zugang per GitHub-Token als Passwort oder per SSH-Deploy-Key).
+2. Einen Git-Stack anlegen: Branch `main`, Compose-Pfad `compose.yaml`, Ziel-Umgebung **docker2**.
+3. Optional Stack-Variablen setzen:
+   * `PORT` (Standard `8085`)
+   * `SECRET_KEY` (beliebige lange Zeichenkette)
+4. Deployen. Danach läuft die App unter `http://docker2:8085`.
+
+Das Image wird bei jedem Deploy direkt aus dem Repo gebaut (`pull_policy: build`), es ist also kein
+Registry-Login nötig. Updates: Änderungen pushen und in Dockhand „Sync & Deploy“ drücken
+oder den Webhook bzw. Auto-Sync von Dockhand nutzen.
+
+## Ohne Dockhand
+
+```bash
+git clone <repo-url> namensschilder && cd namensschilder
+docker compose up -d --build
+```
+
+## Erste Schritte in der App
+
+1. **Einstellungen → Word-Schilder importieren**: die beiden alten .docx-Dateien hochladen
+   (Art „Feuerwehr“ bzw. „Jugendfeuerwehr“).
+2. **Abzeichen**: die importierten Bilder heißen „Import 1, 2, …“. Einmal richtig benennen (FM, OFM, RS, C1 …)
+   und fehlende Bilder ergänzen.
+3. **Einstellungen → Logo im Fotofeld**: prüfen, dass Jugendfeuerwehr das DJF-Logo und Gäste das Wappen haben.
+4. Optional die Schrift *Berlin Type Office* hochladen (Regular und Bold). Ohne sie wird eine Ersatzschrift verwendet.
+
+## Sicherung
+
+Das Docker-Volume `namensschilder-daten` sichern (enthält Datenbank, Fotos, Abzeichen und Schrift), z. B.:
+
+```bash
+docker run --rm -v namensschilder_namensschilder-daten:/data -v "$PWD":/backup alpine \
+  tar czf /backup/namensschilder-$(date +%F).tgz -C /data .
+```
+
+Der genaue Volume-Name steht in `docker volume ls`.
+
+## Datenschutz
+
+Die App hat **keinen Login** und ist nur für das lokale Netz gedacht. Nicht ins Internet freigeben,
+oder einen Reverse-Proxy mit Anmeldung davorsetzen: gespeichert werden Fotos und Namen, auch von Minderjährigen.

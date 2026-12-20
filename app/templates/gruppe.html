@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_schild.html" import schild %}
+{% block titel %}{{ GRUPPEN[gr].name }}{% endblock %}
+{% block content %}
+<section class="band">
+  <div>
+    <h1>{{ GRUPPEN[gr].name }}</h1>
+    <p>{{ rows|length }} Schild{{ 'er' if rows|length != 1 }} in dieser Ansicht</p>
+  </div>
+  <a class="knopf knopf-hell" href="{{ url_for('mitglied', gruppe=gr) }}">+ Neues Mitglied</a>
+</section>
+
+<form method="get" class="leiste">
+  <button name="filter" value="{{ filt }}" style="display:none" aria-hidden="true"></button>
+  <div class="segment">
+    {% for wert, text in [('aktiv','Aktiv'), ('neu','Neu zu drucken'), ('inaktiv','Inaktiv'), ('alle','Alle')] %}
+    <button name="filter" value="{{ wert }}" class="{{ 'an' if filt == wert }}">{{ text }}</button>
+    {% endfor %}
+  </div>
+  <input type="search" name="q" value="{{ q }}" placeholder="Name suchen …">
+  {% if rows %}
+  <button form="alle-drucken" class="knopf knopf-rand">Alle {{ rows|length }} zur Druckliste</button>
+  {% endif %}
+</form>
+<form id="alle-drucken" method="post" action="{{ url_for('druckliste_aendern') }}">
+  {% for r in rows %}<input type="hidden" name="ids" value="{{ r.id }}">{% endfor %}
+  <input type="hidden" name="aktion" value="hinzu">
+</form>
+
+<div class="raster">
+  {% for r in rows %}
+  <article class="karte {{ 'inaktiv' if not r.aktiv }}">
+    <a href="{{ url_for('mitglied', mid=r.id) }}" class="karte-schild" title="Bearbeiten">{{ schild(r, '/media/', standard_logo) }}</a>
+    <div class="karte-fuss">
+      {% if not r.aktiv %}<span class="chip chip-grau">inaktiv</span>
+      {% elif ist_neu(r) %}<span class="chip chip-warn">neu drucken</span>
+      {% else %}<span class="chip chip-ok">gedruckt {{ r.gedruckt[8:10] }}.{{ r.gedruckt[5:7] }}.{{ r.gedruckt[:4] }}</span>{% endif %}
+      <span class="abstand"></span>
+      <a href="{{ url_for('mitglied', mid=r.id) }}" class="link">Bearbeiten</a>
+      <button class="druck-knopf {{ 'drin' if r.in_druckliste }}" data-druck="{{ r.id }}">{{ '✓ auf Druckliste' if r.in_druckliste else '+ Druckliste' }}</button>
+    </div>
+  </article>
+  {% else %}
+  <div class="leer">
+    <p>Hier ist noch niemand.</p>
+    <a class="knopf" href="{{ url_for('mitglied', gruppe=gr) }}">Erstes Mitglied anlegen</a>
+    <p class="klein">Oder bestehende Word-Schilder unter <a href="{{ url_for('einstellungen') }}">Einstellungen</a> importieren.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

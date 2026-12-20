@@ -1,0 +1,19 @@
+# Namensschilder FF / JF
+# Für Dockhand: Git-Stack auf dieses Repo, Compose-Pfad "compose.yaml".
+services:
+  namensschilder:
+    build: ./app
+    image: namensschilder:lokal
+    pull_policy: build        # bei jedem Deploy aus dem Repo neu bauen, kein Registry-Login nötig
+    container_name: namensschilder
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8085}:8000"  # im Browser: http://docker2:8085
+    volumes:
+      - namensschilder-daten:/data   # SQLite-DB, Fotos, Abzeichen, Schrift
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_KEY=${SECRET_KEY:-bitte-aendern}
+
+volumes:
+  namensschilder-daten:

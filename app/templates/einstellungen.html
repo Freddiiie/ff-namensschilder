@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titel %}Einstellungen{% endblock %}
+{% block content %}
+<section class="band band-neutral"><div><h1>Einstellungen</h1></div></section>
+
+<div class="einst-raster">
+<form method="post" class="block">
+  <h2>Logo im Fotofeld</h2>
+  <p class="klein">Wird gedruckt, wenn ein Schild kein Foto hat. Üblich: DJF-Logo für die Jugendfeuerwehr, Wappen für Gäste.</p>
+  {% for gr in ['FF', 'JF', 'GAST'] %}
+  <label>{{ GRUPPEN[gr].name }}
+    <select name="logo_{{ gr }}">
+      <option value="">kein Logo (Feld bleibt leer)</option>
+      {% for l in logos %}<option value="{{ l.id }}" {{ 'selected' if aktuell[gr] == l.id|string }}>{{ l.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  {% if not logos %}<p class="klein">Zuerst unter <a href="{{ url_for('abzeichen') }}">Abzeichen</a> Logos hochladen.</p>{% endif %}
+  <button name="aktion" value="logos" class="knopf">Speichern</button>
+</form>
+
+<form method="post" enctype="multipart/form-data" class="block">
+  <h2>Word-Schilder importieren</h2>
+  <p class="klein">Übernimmt Namen, Fotos und Abzeichen aus den bisherigen Word-Dateien. Gleiche Bilder werden nur einmal angelegt und heißen danach „Import 1, 2, …“.</p>
+  <label>Datei (.docx) <input type="file" name="datei" accept=".docx" required></label>
+  <label>Art der Vorlage
+    <select name="gruppe"><option value="FF">Feuerwehr (weiß, mit Foto)</option><option value="JF">Jugendfeuerwehr (blau)</option></select>
+  </label>
+  <button name="aktion" value="import" class="knopf">Importieren</button>
+</form>
+
+<form method="post" enctype="multipart/form-data" class="block">
+  <h2>Schrift</h2>
+  <p class="klein">Die Vorlagen nutzen <em>Berlin Type Office</em>. Ohne Schriftdatei wird eine ähnliche Ersatzschrift verwendet.</p>
+  {% for n, da in schriften.items() %}<p class="klein">{{ '✓' if da else '✗' }} {{ n }}</p>{% endfor %}
+  <label>Regular (.ttf/.otf) <input type="file" name="regular" accept=".ttf,.otf"></label>
+  <label>Bold (.ttf/.otf) <input type="file" name="bold" accept=".ttf,.otf"></label>
+  <button name="aktion" value="schrift" class="knopf">Hochladen</button>
+</form>
+</div>
+{% endblock %}

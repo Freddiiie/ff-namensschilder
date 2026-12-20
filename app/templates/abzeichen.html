@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titel %}Abzeichen{% endblock %}
+{% block content %}
+<section class="band band-neutral">
+  <div>
+    <h1>Abzeichen &amp; Dienstgrade</h1>
+    <p>Bilder einmal hochladen, danach sind sie bei jedem Mitglied auswählbar. Ein ausgetauschtes Bild ändert sich bei allen mit.</p>
+  </div>
+</section>
+
+<form method="post" enctype="multipart/form-data" class="neu-abz">
+  <strong>Neues Abzeichen</strong>
+  <select name="kategorie">{% for k, v in KATEGORIEN.items() %}<option value="{{ k }}">{{ v[0] }}{{ ' (' ~ v[1] ~ ')' if v[1] != 'alle' }}</option>{% endfor %}</select>
+  <input name="name" placeholder="Bezeichnung, z. B. OFM, RS, C1, Stufe 2" required>
+  <input name="sortierung" type="number" placeholder="Reihenfolge" class="schmal">
+  <input type="file" name="bild" accept="image/*" required>
+  <button class="knopf">Hinzufügen</button>
+</form>
+
+{% for k, v in KATEGORIEN.items() %}
+<h2 class="gruppen-titel titel-{{ v[1] }}" id="{{ k }}">{{ v[0] }}
+  {% if v[1] != 'alle' %}<span class="chip chip-{{ v[1] }}">{{ 'Feuerwehr' if v[1] == 'FF' else 'Jugendfeuerwehr' }}</span>{% endif %}</h2>
+<div class="abz-raster">
+{% for a in abz[k] %}
+  <form method="post" enctype="multipart/form-data" class="abz-karte">
+    <input type="hidden" name="id" value="{{ a.id }}">
+    <div class="abz-bild">{% if a.bild %}<img src="{{ url_for('media', name=a.bild) }}" alt="">{% endif %}</div>
+    <input name="name" value="{{ a.name }}" aria-label="Bezeichnung">
+    <div class="zwei">
+      <select name="kategorie" aria-label="Kategorie">{% for k2, v2 in KATEGORIEN.items() %}<option value="{{ k2 }}" {{ 'selected' if k2 == k }}>{{ v2[0] }}</option>{% endfor %}</select>
+      <input name="sortierung" type="number" value="{{ a.sortierung }}" title="Reihenfolge" class="schmal">
+    </div>
+    <input type="file" name="bild" accept="image/*" title="Bild ersetzen" class="datei-klein">
+    <div class="abz-knoepfe">
+      <button class="knopf klein-knopf">Speichern</button>
+      <button name="loeschen" value="{{ a.id }}" class="knopf knopf-gefahr klein-knopf" onclick="return confirm('Abzeichen löschen? Es verschwindet bei allen Mitgliedern.')">Löschen</button>
+    </div>
+  </form>
+{% else %}<p class="klein">noch leer</p>{% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

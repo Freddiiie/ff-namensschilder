@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_schild.html" import schild %}
+{% block titel %}{{ 'Bearbeiten' if m else 'Neu' }} · {{ GRUPPEN[gr].kurz }}{% endblock %}
+{% block content %}
+{% set leer = {'gruppe': gr, 'vorname': 'Vorname', 'nachname': 'Nachname'} %}
+<section class="band band-schmal">
+  <div>
+    <a href="{{ url_for('gruppe', gruppe=gr) }}" class="zurueck">← {{ GRUPPEN[gr].name }}</a>
+    <h1>{{ (m.vorname ~ ' ' ~ m.nachname) if m else 'Neues Mitglied' }}</h1>
+  </div>
+</section>
+
+<form method="post" enctype="multipart/form-data" class="editor" id="mform">
+  <div class="editor-formular">
+    <fieldset class="block">
+      <legend>Person</legend>
+      <div class="zwei">
+        <label>Vorname <input name="vorname" value="{{ m.vorname if m else '' }}" data-feld="vorname" autofocus required></label>
+        <label>Nachname <input name="nachname" value="{{ m.nachname if m else '' }}" data-feld="nachname" required></label>
+      </div>
+      {% if gr == 'GAST' %}<p class="klein">Bei Gästen steht oft „Gast“ als Vorname und die Wehr als Nachname, z. B. „FF Frohnau“.</p>{% endif %}
+      <label class="haken"><input type="checkbox" name="aktiv" value="1" {{ 'checked' if not m or m.aktiv }}> aktiv</label>
+      <label>Notiz <input name="notiz" value="{{ m.notiz if m else '' }}" placeholder="z. B. Lehrgang im März"></label>
+    </fieldset>
+
+    {% if gr != 'JF' %}
+    <fieldset class="block">
+      <legend>Foto</legend>
+      <div class="foto-zeile">
+        <label class="foto-wahl">
+          <input type="file" name="foto" accept="image/*" id="foto-input">
+          <span>Foto wählen</span>
+        </label>
+        <p class="klein">Wird automatisch auf 1,5 × 1,9 cm zugeschnitten (Gesicht im oberen Drittel).
+        {% if gr == 'GAST' %}Ohne Foto wird das Gäste-Logo gedruckt.{% endif %}</p>
+        {% if m and m.foto %}<label class="haken"><input type="checkbox" name="foto_loeschen" value="1"> Foto entfernen</label>{% endif %}
+      </div>
+    </fieldset>
+    {% endif %}
+
+    {% for s in slots %}
+    <fieldset class="block">
+      <legend>{{ KATEGORIEN[s][0] }}</legend>
+      <div class="wahl">
+        <label class="wahl-kachel"><input type="radio" name="{{ s }}_id" value="" data-slot="{{ s }}" data-src="" {{ 'checked' if not (m and m[s ~ '_id']) }}>
+          <span class="wahl-bild ohne">–</span><span>keins</span></label>
+        {% for a in abz[s] %}
+        <label class="wahl-kachel"><input type="radio" name="{{ s }}_id" value="{{ a.id }}" data-slot="{{ s }}" data-src="{{ url_for('media', name=a.bild) if a.bild }}" {{ 'checked' if m and m[s ~ '_id'] == a.id }}>
+          <span class="wahl-bild">{% if a.bild %}<img src="{{ url_for('media', name=a.bild) }}" alt="">{% endif %}</span><span>{{ a.name }}</span></label>
+        {% endfor %}
+      </div>
+      {% if not abz[s] %}<p class="klein">Noch keine Bilder – unter <a href="{{ url_for('abzeichen') }}">Abzeichen</a> hochladen.</p>{% endif %}
+    </fieldset>
+    {% endfor %}
+  </div>
+
+  <aside class="editor-vorschau">
+    <div class="vorschau-box">
+      <h3>Vorschau</h3>
+      <div class="vorschau-schild" id="vorschau">{{ schild(m or leer, '/media/', standard_logo, ph=true) }}</div>
+      <p class="klein">Originalgröße 8 × 1,9 cm</p>
+      <label class="haken"><input type="checkbox" name="drucken" value="1" {{ 'checked' if not m or m.in_druckliste }}> auf die Druckliste setzen</label>
+      <button class="knopf voll">Speichern</button>
+      {% if not m %}<button name="weiter" value="1" class="knopf knopf-rand voll">Speichern &amp; nächstes</button>{% endif %}
+    </div>
+  </aside>
+</form>
+
+{% if m %}
+<form method="post" action="{{ url_for('mitglied_loeschen', mid=m.id) }}" class="gefahr-zone">
+  <button class="knopf knopf-gefahr" onclick="return confirm('{{ m.vorname }} {{ m.nachname }} wirklich löschen?')">Mitglied löschen</button>
+</form>
+{% endif %}
+
+<script>
+const v = document.getElementById('vorschau');
+function groesse(t) { return t.length <= 13 ? 16 : Math.max(9, Math.round(16 * 13 / t.length * 10) / 10); }
+document.querySelectorAll('input[data-feld]').forEach(inp => inp.addEventListener('input', () => {
+  const td = v.querySelector(`td[data-feld="${inp.dataset.feld}"]`);
+  const t = inp.value || (inp.dataset.feld === 'vorname' ? 'Vorname' : 'Nachname');
+  td.innerHTML = inp.dataset.feld === 'nachname' ? '<b></b>' : '';
+  (td.querySelector('b') || td).textContent = t;
+  td.style.fontSize = groesse(t) + 'pt';
+}));
+document.querySelectorAll('input[type=radio][data-slot]').forEach(r => r.addEventListener('change', () => {
+  const img = v.querySelector(`img[data-slot="${r.dataset.slot}"]`);
+  if (img) img.src = r.dataset.src;
+}));
+const fi = document.getElementById('foto-input');
+if (fi) fi.addEventListener('change', () => {
+  const f = fi.files[0]; if (!f) return;
+  const img = v.querySelector('img[data-slot="foto"]');
+  img.className = ''; img.src = URL.createObjectURL(f);
+  fi.nextElementSibling.textContent = f.name;
+});
+</script>
+{% endblock %}

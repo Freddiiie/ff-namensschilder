@@ -1,0 +1,35 @@
+{% from "_schild.html" import schild %}
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Namensschilder</title>
+<style>
+{% include "_schild.css" %}
+@page { size: A4; margin: 10mm 25mm; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+{% if vorschau %}
+body { background: #888; }
+.seite { background: #fff; width: 210mm; min-height: 297mm; padding: 10mm 25mm; margin: 10px auto; }
+.hinweis { text-align: center; color: #fff; font-family: sans-serif; padding: 8px; }
+{% endif %}
+.seite { page-break-after: always; }
+.seite:last-child { page-break-after: auto; }
+table.bogen { border-collapse: collapse; table-layout: fixed; width: 160mm; }
+table.bogen > tbody > tr > td { width: 80mm; height: 20.5mm; padding: 0 0 1.5mm 0; vertical-align: top; }
+</style>
+</head>
+<body>
+{% if vorschau %}<div class="hinweis">Vorschau – zum Drucken „PDF erzeugen“ nutzen und mit 100 % drucken.</div>{% endif %}
+{% for seite in rows|batch(26) %}
+<div class="seite">
+<table class="bogen"><tbody>
+  {% for paar in seite|batch(2) %}
+  <tr>{% for r in paar %}<td>{% if r %}{{ schild(r, media, standard_logo) }}{% endif %}</td>{% endfor %}</tr>
+  {% endfor %}
+</tbody></table>
+</div>
+{% endfor %}
+</body>
+</html>
