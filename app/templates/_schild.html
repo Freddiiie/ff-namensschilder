@@ -7,7 +7,7 @@
 {% macro schild(r, media, logos, ph=false) %}
 {% set links = r.foto or r.logo_bild or logos.get(r.gruppe) %}
 {% set ist_foto = r.foto %}
-<table class="schild {{ r.gruppe }}">
+<table class="schild {{ r.gruppe }} farbe-{{ r.farbe or 'weiss' }}">
   {% if r.gruppe == 'JF' %}
   <tr>
     <td class="foto" rowspan="2">{{ bild(links, media, '' if ist_foto else 'logo', 'foto', ph=ph) }}</td>

@@ -4,6 +4,7 @@ Kleine Web-App zum Verwalten der Mitglieder von Freiwilliger Feuerwehr, Jugendfe
 und zum gezielten Drucken der Namensschilder im Layout der bisherigen Word-Vorlagen.
 
 * **Getrennte Bereiche** für Feuerwehr (rot), Jugendfeuerwehr (blau/gelb) und Gäste, jeweils mit Schild-Vorschau.
+* **Funktion bei der FF**: Namensfeld weiß (Standard), gelb (Truppführer) oder rot (Gruppenführer).
 * **Druckliste**: Schilder aus allen Bereichen sammeln, dann als PDF drucken.
   Der Filter **„Neu zu drucken“** zeigt alles, was seit dem letzten Druck geändert wurde.
 * **Abzeichen** (Dienstgrade, Maschinist B/C/C1, RH/RS/NS/NA/RA, Jugendflamme, Leistungsspange, Logos) einmal hochladen, dann per Klick zuweisen.
@@ -37,9 +38,11 @@ docker compose up -d --build
 ## Erste Schritte in der App
 
 1. **Einstellungen → Word-Schilder importieren**: die beiden alten .docx-Dateien hochladen
-   (Art „Feuerwehr“ bzw. „Jugendfeuerwehr“).
-2. **Abzeichen**: die importierten Bilder heißen „Import 1, 2, …“. Einmal richtig benennen (FM, OFM, RS, C1 …)
-   und fehlende Bilder ergänzen.
+   (Art „Feuerwehr“ für weiß, gelb und rot, „Jugendfeuerwehr“ für die blaue Vorlage).
+   Gelbe und rote Schilder werden automatisch als Truppführer bzw. Gruppenführer erkannt,
+   gleiche Abzeichen aus mehreren Dateien werden nur einmal angelegt.
+2. **Abzeichen**: die importierten Bilder heißen „Import 1, 2, …“. Einmal richtig benennen (FM, OFM, RS, C1 …),
+   bei der Jugendflamme die Stufe 1–3 wählen und fehlende Bilder ergänzen.
 3. **Einstellungen → Logo im Fotofeld**: prüfen, dass Jugendfeuerwehr das DJF-Logo und Gäste das Wappen haben.
 4. Optional die Schrift *Berlin Type Office* hochladen (Regular und Bold). Ohne sie wird eine Ersatzschrift verwendet.
 

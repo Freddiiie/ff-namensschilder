@@ -152,3 +152,16 @@ label.haken { flex-direction: row !important; align-items: center; gap: 8px !imp
 .datei-klein { font-size: 12px !important; border: 0 !important; padding: 0 !important; }
 .abz-knoepfe { display: flex; gap: 6px; }
 .einst-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+
+/* ---------- ab Version 0.2 ---------- */
+.abz-felder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.abz-felder > * { width: 100%; min-width: 0; }
+.abz-karte > input, .abz-karte > div { min-width: 0; }
+.farbfeld { width: 70px; height: 26px; display: grid; place-items: center; border: 1px solid #000; font-weight: 700; font-size: 13px; }
+.farbfeld-weiss { background: #fff; color: #000; }
+.farbfeld-gelb { background: #ffff00; color: #000; }
+.farbfeld-rot { background: #cc0000; color: #fff; }
+.farb-kachel { width: 110px !important; gap: 6px; }
+label.spange img { height: 32px; }
+.ungespeichert { margin: 0; color: #8a5a00; background: #fff3d6; border-radius: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+.ungespeichert::before { content: "● "; }

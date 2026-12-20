@@ -26,9 +26,13 @@
     <input type="hidden" name="id" value="{{ a.id }}">
     <div class="abz-bild">{% if a.bild %}<img src="{{ url_for('media', name=a.bild) }}" alt="">{% endif %}</div>
     <input name="name" value="{{ a.name }}" aria-label="Bezeichnung">
-    <div class="zwei">
+    <div class="abz-felder">
       <select name="kategorie" aria-label="Kategorie">{% for k2, v2 in KATEGORIEN.items() %}<option value="{{ k2 }}" {{ 'selected' if k2 == k }}>{{ v2[0] }}</option>{% endfor %}</select>
-      <input name="sortierung" type="number" value="{{ a.sortierung }}" title="Reihenfolge" class="schmal">
+      {% if k == 'jf_flamme' %}
+      <select name="sortierung" aria-label="Stufe"><option value="0">Stufe wählen …</option>{% for n in [1, 2, 3] %}<option value="{{ n }}" {{ 'selected' if a.sortierung == n }}>Stufe {{ n }}</option>{% endfor %}</select>
+      {% else %}
+      <input name="sortierung" type="number" value="{{ a.sortierung }}" aria-label="Reihenfolge" title="Reihenfolge in der Auswahl">
+      {% endif %}
     </div>
     <input type="file" name="bild" accept="image/*" title="Bild ersetzen" class="datei-klein">
     <div class="abz-knoepfe">
@@ -38,5 +42,7 @@
   </form>
 {% else %}<p class="klein">noch leer</p>{% endfor %}
 </div>
+{% if k == 'jf_flamme' %}<p class="klein">Bei jeder Jugendflamme unten die Stufe wählen. Im Formular erscheinen sie dann in der Reihenfolge 1, 2, 3.</p>{% endif %}
+{% if k == 'jf_spange' %}<p class="klein">Es gibt nur eine Leistungsspange. Ein neues Bild ersetzt das vorhandene, beim Mitglied ist sie ein einfacher Haken.</p>{% endif %}
 {% endfor %}
 {% endblock %}

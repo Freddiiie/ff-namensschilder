@@ -20,8 +20,19 @@
       </div>
       {% if gr == 'GAST' %}<p class="klein">Bei Gästen steht oft „Gast“ als Vorname und die Wehr als Nachname, z. B. „FF Frohnau“.</p>{% endif %}
       <label class="haken"><input type="checkbox" name="aktiv" value="1" {{ 'checked' if not m or m.aktiv }}> aktiv</label>
-      <label>Notiz <input name="notiz" value="{{ m.notiz if m else '' }}" placeholder="z. B. Lehrgang im März"></label>
     </fieldset>
+
+    {% if gr == 'FF' %}
+    <fieldset class="block">
+      <legend>Funktion (Farbe des Namensfelds)</legend>
+      <div class="wahl">
+        {% for k, f in FARBEN.items() %}
+        <label class="wahl-kachel farb-kachel"><input type="radio" name="farbe" value="{{ k }}" data-farbe="{{ k }}" {{ 'checked' if (m.farbe if m else 'weiss') == k }}>
+          <span class="farbfeld farbfeld-{{ k }}">Name</span><span>{{ f.funktion }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endif %}
 
     {% if gr != 'JF' %}
     <fieldset class="block">
@@ -39,6 +50,18 @@
     {% endif %}
 
     {% for s in slots %}
+    {% if s == 'jf_spange' %}
+    {% set spange = abz[s][0] if abz[s] else none %}
+    <fieldset class="block">
+      <legend>{{ KATEGORIEN[s][0] }}</legend>
+      {% if spange %}
+      <label class="haken spange">
+        <input type="checkbox" name="jf_spange_id" value="{{ spange.id }}" data-slot="jf_spange" data-src="{{ url_for('media', name=spange.bild) if spange.bild }}" {{ 'checked' if m and m.jf_spange_id }}>
+        {% if spange.bild %}<img src="{{ url_for('media', name=spange.bild) }}" alt="">{% endif %} hat die Leistungsspange
+      </label>
+      {% else %}<p class="klein">Noch kein Bild – unter <a href="{{ url_for('abzeichen') }}">Abzeichen</a> hochladen.</p>{% endif %}
+    </fieldset>
+    {% else %}
     <fieldset class="block">
       <legend>{{ KATEGORIEN[s][0] }}</legend>
       <div class="wahl">
@@ -51,6 +74,7 @@
       </div>
       {% if not abz[s] %}<p class="klein">Noch keine Bilder – unter <a href="{{ url_for('abzeichen') }}">Abzeichen</a> hochladen.</p>{% endif %}
     </fieldset>
+    {% endif %}
     {% endfor %}
   </div>
 
@@ -60,6 +84,7 @@
       <div class="vorschau-schild" id="vorschau">{{ schild(m or leer, '/media/', standard_logo, ph=true) }}</div>
       <p class="klein">Originalgröße 8 × 1,9 cm</p>
       <label class="haken"><input type="checkbox" name="drucken" value="1" {{ 'checked' if not m or m.in_druckliste }}> auf die Druckliste setzen</label>
+      <p class="ungespeichert" id="ungespeichert" hidden>Ungespeicherte Änderungen</p>
       <button class="knopf voll">Speichern</button>
       {% if not m %}<button name="weiter" value="1" class="knopf knopf-rand voll">Speichern &amp; nächstes</button>{% endif %}
     </div>
@@ -82,10 +107,22 @@ document.querySelectorAll('input[data-feld]').forEach(inp => inp.addEventListene
   (td.querySelector('b') || td).textContent = t;
   td.style.fontSize = groesse(t) + 'pt';
 }));
-document.querySelectorAll('input[type=radio][data-slot]').forEach(r => r.addEventListener('change', () => {
+document.querySelectorAll('input[data-slot]').forEach(r => r.addEventListener('change', () => {
   const img = v.querySelector(`img[data-slot="${r.dataset.slot}"]`);
-  if (img) img.src = r.dataset.src;
+  if (img) img.src = (r.type === 'checkbox' && !r.checked) ? '' : r.dataset.src;
 }));
+document.querySelectorAll('input[data-farbe]').forEach(r => r.addEventListener('change', () => {
+  const t = v.querySelector('table.schild');
+  t.className = t.className.replace(/farbe-\w+/, 'farbe-' + r.dataset.farbe);
+}));
+
+// Warnung bei ungespeicherten Änderungen
+const form = document.getElementById('mform');
+let geaendert = false;
+form.addEventListener('input', () => { geaendert = true; document.getElementById('ungespeichert').hidden = false; });
+form.addEventListener('change', () => { geaendert = true; document.getElementById('ungespeichert').hidden = false; });
+form.addEventListener('submit', () => { geaendert = false; });
+addEventListener('beforeunload', e => { if (geaendert) { e.preventDefault(); e.returnValue = ''; } });
 const fi = document.getElementById('foto-input');
 if (fi) fi.addEventListener('change', () => {
   const f = fi.files[0]; if (!f) return;

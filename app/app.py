@@ -34,6 +34,12 @@ KATEGORIEN = {
     "logo": ("Logos für das Fotofeld", "alle"),
 }
 SLOTS = list(KATEGORIEN)
+# Hintergrund des Namensfelds bei der FF (wie die Word-Vorlagen weiß / gelb / rot)
+FARBEN = {
+    "weiss": {"name": "Weiß", "funktion": "Standard"},
+    "gelb": {"name": "Gelb", "funktion": "Truppführer"},
+    "rot": {"name": "Rot", "funktion": "Gruppenführer"},
+}
 SLOTS_JE_GRUPPE = {"FF": ["dienstgrad", "masch", "rd"], "JF": ["jf_flamme", "jf_spange"], "GAST": []}
 
 SCHEMA = """
@@ -89,6 +95,10 @@ def close_db(_exc):
 
 with app.app_context():
     db().executescript(SCHEMA)
+    spalten = {r["name"] for r in db().execute("PRAGMA table_info(mitglied)")}
+    if "farbe" not in spalten:  # ab Version 0.2
+        db().execute("ALTER TABLE mitglied ADD COLUMN farbe TEXT NOT NULL DEFAULT 'weiss'")
+        db().commit()
 
 
 def now():
@@ -151,7 +161,7 @@ def standard_logos():
 @app.context_processor
 def globals_():
     n = db().execute("SELECT COUNT(*) FROM druckliste").fetchone()[0]
-    return {"GRUPPEN": GRUPPEN, "KATEGORIEN": KATEGORIEN, "druck_anzahl": n,
+    return {"GRUPPEN": GRUPPEN, "KATEGORIEN": KATEGORIEN, "FARBEN": FARBEN, "druck_anzahl": n,
             "standard_logo": standard_logos()}
 
 
@@ -221,7 +231,7 @@ def mitglied(gruppe=None, mid=None):
             "vorname": f.get("vorname", "").strip(),
             "nachname": f.get("nachname", "").strip(),
             "aktiv": 1 if f.get("aktiv") else 0,
-            "notiz": f.get("notiz", ""),
+            "farbe": f.get("farbe") if f.get("farbe") in FARBEN and gruppe == "FF" else "weiss",
             "geaendert": now(),
         }
         for s in SLOTS:
@@ -311,6 +321,14 @@ def druck():
 
 
 # ---------------------------------------------------------------- Einstellungen
+def name_mit_stufe(f):
+    """Jugendflamme: Name aus der gewählten Stufe ableiten, solange noch kein eigener vergeben ist."""
+    name = f.get("name", "").strip()
+    if f.get("kategorie") == "jf_flamme" and f.get("sortierung") and (not name or name.startswith(("Import", "Stufe"))):
+        return f"Stufe {f['sortierung']}"
+    return name or "Ohne Namen"
+
+
 @app.route("/abzeichen", methods=["GET", "POST"])
 def abzeichen():
     if request.method == "POST":
@@ -320,13 +338,17 @@ def abzeichen():
         elif f.get("id"):
             bild = save_image(request.files.get("bild"))
             db().execute("UPDATE abzeichen SET name=?, sortierung=?, kategorie=? WHERE id=?",
-                         (f["name"], int(f.get("sortierung") or 0), f["kategorie"], int(f["id"])))
+                         (name_mit_stufe(f), int(f.get("sortierung") or 0), f["kategorie"], int(f["id"])))
             if bild:
                 db().execute("UPDATE abzeichen SET bild=? WHERE id=?", (bild, int(f["id"])))
         else:
             bild = save_image(request.files.get("bild"))
-            db().execute("INSERT INTO abzeichen (kategorie, name, bild, sortierung) VALUES (?,?,?,?)",
-                         (f["kategorie"], f["name"], bild, int(f.get("sortierung") or 0)))
+            vorhanden = db().execute("SELECT id FROM abzeichen WHERE kategorie='jf_spange'").fetchone()
+            if f["kategorie"] == "jf_spange" and vorhanden:  # es gibt nur eine Leistungsspange
+                db().execute("UPDATE abzeichen SET bild=?, name=? WHERE id=?", (bild, f["name"], vorhanden["id"]))
+            else:
+                db().execute("INSERT INTO abzeichen (kategorie, name, bild, sortierung) VALUES (?,?,?,?)",
+                             (f["kategorie"], name_mit_stufe(f), bild, int(f.get("sortierung") or 0)))
         db().commit()
         return redirect(url_for("abzeichen") + "#" + f.get("kategorie", ""))
     return render_template("abzeichen.html", abz=abzeichen_nach_kategorie())
