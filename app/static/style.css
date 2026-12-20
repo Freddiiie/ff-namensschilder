@@ -165,3 +165,15 @@ label.haken { flex-direction: row !important; align-items: center; gap: 8px !imp
 label.spange img { height: 32px; }
 .ungespeichert { margin: 0; color: #8a5a00; background: #fff3d6; border-radius: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
 .ungespeichert::before { content: "● "; }
+
+/* ---------- ab Version 0.3: Foto-Editor ---------- */
+.foto-editor { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.editor-flaeche { position: relative; width: 180px; flex: none; }
+.editor-flaeche canvas { width: 180px; height: 228px; display: block; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--linie); cursor: grab; touch-action: none; background: #eef0f2; }
+.editor-flaeche canvas:active { cursor: grabbing; }
+.leer-hinweis { position: absolute; inset: 0; display: grid; place-items: center; color: var(--grau); font-size: 13px; pointer-events: none; }
+.leer-hinweis[hidden] { display: none; }
+.editor-werkzeuge { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 10px; }
+.knopf-reihe { display: flex; gap: 6px; flex-wrap: wrap; }
+.foto-editor.ohne-foto .knopf-reihe, .foto-editor.ohne-foto label:has(#foto-zoom) { opacity: .4; pointer-events: none; }
+input[type=range] { padding: 0; border: 0; accent-color: var(--akzent); }

@@ -1,4 +1,5 @@
 """Namensschilder FF / JF – kleine Web-App mit SQLite und PDF-Druck."""
+import json
 import os
 import sqlite3
 import uuid
@@ -98,7 +99,10 @@ with app.app_context():
     spalten = {r["name"] for r in db().execute("PRAGMA table_info(mitglied)")}
     if "farbe" not in spalten:  # ab Version 0.2
         db().execute("ALTER TABLE mitglied ADD COLUMN farbe TEXT NOT NULL DEFAULT 'weiss'")
-        db().commit()
+    if "foto_original" not in spalten:  # ab Version 0.3
+        db().execute("ALTER TABLE mitglied ADD COLUMN foto_original TEXT")
+        db().execute("ALTER TABLE mitglied ADD COLUMN foto_zuschnitt TEXT")
+    db().commit()
 
 
 def now():
@@ -115,19 +119,60 @@ def setze_einstellung(key, wert):
                  "ON CONFLICT(schluessel) DO UPDATE SET wert=excluded.wert", (key, wert))
 
 
+FOTO_GROESSE = (450, 570)  # 1,5 x 1,9 cm bei ca. 760 dpi
+FOTO_SEITE = FOTO_GROESSE[0] / FOTO_GROESSE[1]
+
+
 def save_image(file, foto=False):
-    """Speichert ein Upload-Bild. Fotos werden auf 15:19 (1,5 x 1,9 cm) zugeschnitten."""
+    """Speichert ein Upload-Bild (Abzeichen/Logo). Fotos laufen über speichere_original + schneide_zu."""
     if not file or not file.filename:
         return None
-    img = ImageOps.exif_transpose(Image.open(file.stream))
     if foto:
-        img = ImageOps.fit(img.convert("RGB"), (450, 570), Image.LANCZOS, centering=(0.5, 0.35))
-        name = f"{uuid.uuid4().hex}.jpg"
-        img.save(os.path.join(UPLOADS, name), quality=90)
-    else:
-        img.thumbnail((800, 800))
-        name = f"{uuid.uuid4().hex}.png"
-        img.save(os.path.join(UPLOADS, name))
+        orig = speichere_original(file.stream)
+        return schneide_zu(orig, None)
+    img = ImageOps.exif_transpose(Image.open(file.stream))
+    img.thumbnail((800, 800))
+    name = f"{uuid.uuid4().hex}.png"
+    img.save(os.path.join(UPLOADS, name))
+    return name
+
+
+def speichere_original(stream):
+    """Speichert das unbeschnittene Foto (für späteres Drehen/Zuschneiden)."""
+    img = ImageOps.exif_transpose(Image.open(stream)).convert("RGB")
+    img.thumbnail((2000, 2000))
+    name = f"orig_{uuid.uuid4().hex}.jpg"
+    img.save(os.path.join(UPLOADS, name), quality=90)
+    return name
+
+
+def zuschnitt_einpassen(z, breite, hoehe):
+    """Bringt einen Ausschnitt (Anteile 0..1 im gedrehten Bild) auf das Seitenverhältnis 15:19."""
+    x, y, w, h = z["x"] * breite, z["y"] * hoehe, z["w"] * breite, z["h"] * hoehe
+    if w / h > FOTO_SEITE:  # zu breit -> seitlich kürzen
+        neu = h * FOTO_SEITE
+        x, w = x + (w - neu) / 2, neu
+    else:  # zu hoch -> oben/unten kürzen, Gesicht eher im oberen Drittel
+        neu = w / FOTO_SEITE
+        y, h = y + (h - neu) * 0.35, neu
+    return {"r": z.get("r", 0), "x": x / breite, "y": y / hoehe, "w": w / breite, "h": h / hoehe}
+
+
+def drehe(img, grad):
+    return {90: img.transpose(Image.Transpose.ROTATE_270), 180: img.transpose(Image.Transpose.ROTATE_180),
+            270: img.transpose(Image.Transpose.ROTATE_90)}.get(grad % 360, img)
+
+
+def schneide_zu(original, z):
+    """Erzeugt das Schild-Foto aus dem Original. z = {r: Drehung im Uhrzeigersinn, x, y, w, h: Anteile 0..1}."""
+    img = drehe(Image.open(os.path.join(UPLOADS, original)).convert("RGB"), (z or {}).get("r", 0))
+    if not z or not z.get("w"):
+        z = zuschnitt_einpassen({"r": (z or {}).get("r", 0), "x": 0, "y": 0, "w": 1, "h": 1}, *img.size)
+    bw, bh = img.size
+    box = (round(z["x"] * bw), round(z["y"] * bh), round((z["x"] + z["w"]) * bw), round((z["y"] + z["h"]) * bh))
+    img = img.crop(box).resize(FOTO_GROESSE, Image.LANCZOS)
+    name = f"{uuid.uuid4().hex}.jpg"
+    img.save(os.path.join(UPLOADS, name), quality=90)
     return name
 
 
@@ -236,27 +281,53 @@ def mitglied(gruppe=None, mid=None):
         }
         for s in SLOTS:
             werte[f"{s}_id"] = int(f[f"{s}_id"]) if f.get(f"{s}_id") else None
-        foto = save_image(request.files.get("foto"), foto=True)
-        if foto:
-            werte["foto"] = foto
-        elif f.get("foto_loeschen"):
-            werte["foto"] = None
-        if mid:
+        werte.update(foto_werte(f, request.files.get("foto"), m))
+
+        if m and not any(werte[k] != m[k] for k in werte if k != "geaendert"):
+            flash("Keine Änderungen – nichts gespeichert.")  # z. B. etwas geändert und wieder zurückgesetzt
+        elif mid:
             sets = ", ".join(f"{k}=?" for k in werte)
             db().execute(f"UPDATE mitglied SET {sets} WHERE id=?", [*werte.values(), mid])
+            flash(f"{werte['vorname']} {werte['nachname']} gespeichert.")
         else:
             cols = ", ".join(werte)
             mid = db().execute(f"INSERT INTO mitglied ({cols}) VALUES ({', '.join('?' * len(werte))})",
                                list(werte.values())).lastrowid
+            flash(f"{werte['vorname']} {werte['nachname']} gespeichert.")
         if f.get("drucken"):
             db().execute("INSERT OR IGNORE INTO druckliste VALUES (?, ?)", (mid, now()))
         db().commit()
-        flash(f"{werte['vorname']} {werte['nachname']} gespeichert.")
         if f.get("weiter"):
             return redirect(url_for("mitglied", gruppe=gruppe))
         return redirect(url_for("gruppe", gruppe=gruppe))
     return render_template("mitglied.html", m=m, gr=gruppe, abz=abzeichen_nach_kategorie(),
                            slots=SLOTS_JE_GRUPPE[gruppe])
+
+
+def lies_zuschnitt(text):
+    """Ausschnitt aus dem Foto-Editor: {"r": 0/90/180/270, "x", "y", "w", "h"} als Anteile 0..1."""
+    try:
+        z = json.loads(text or "")
+        z = {"r": int(z.get("r", 0)) % 360, **{k: round(min(max(float(z[k]), 0.0), 1.0), 4) for k in "xywh"}}
+        return z if z["w"] > 0 and z["h"] > 0 else None
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def foto_werte(f, datei, m):
+    """Liefert die geänderten Foto-Spalten. Unverändertes Foto -> die alten Werte, damit nichts als geändert gilt."""
+    alt = {"foto": m["foto"] if m else None, "foto_original": m["foto_original"] if m else None,
+           "foto_zuschnitt": m["foto_zuschnitt"] if m else None}
+    z = lies_zuschnitt(f.get("foto_zuschnitt"))
+    if datei and datei.filename:
+        orig = speichere_original(datei.stream)
+        return {"foto": schneide_zu(orig, z), "foto_original": orig, "foto_zuschnitt": json.dumps(z) if z else None}
+    if f.get("foto_loeschen"):
+        return {"foto": None, "foto_original": None, "foto_zuschnitt": None}
+    if z and alt["foto"] and lies_zuschnitt(alt["foto_zuschnitt"]) != z:
+        orig = alt["foto_original"] or alt["foto"]  # alte Fotos ohne Original: das bisherige Bild ist das Original
+        return {"foto": schneide_zu(orig, z), "foto_original": orig, "foto_zuschnitt": json.dumps(z)}
+    return alt
 
 
 @app.route("/mitglied/<int:mid>/loeschen", methods=["POST"])

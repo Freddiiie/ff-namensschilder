@@ -35,16 +35,32 @@
     {% endif %}
 
     {% if gr != 'JF' %}
+    {% set original = (m.foto_original or m.foto) if m else none %}
     <fieldset class="block">
       <legend>Foto</legend>
-      <div class="foto-zeile">
-        <label class="foto-wahl">
-          <input type="file" name="foto" accept="image/*" id="foto-input">
-          <span>Foto wählen</span>
-        </label>
-        <p class="klein">Wird automatisch auf 1,5 × 1,9 cm zugeschnitten (Gesicht im oberen Drittel).
-        {% if gr == 'GAST' %}Ohne Foto wird das Gäste-Logo gedruckt.{% endif %}</p>
-        {% if m and m.foto %}<label class="haken"><input type="checkbox" name="foto_loeschen" value="1"> Foto entfernen</label>{% endif %}
+      <div class="foto-editor" id="foto-editor"
+           data-original="{{ url_for('media', name=original) if original else '' }}"
+           data-zuschnitt="{{ m.foto_zuschnitt if m and m.foto_original and m.foto_zuschnitt else '' }}">
+        <div class="editor-flaeche">
+          <canvas id="foto-canvas" width="300" height="380" aria-label="Fotoausschnitt, mit der Maus verschiebbar"></canvas>
+          <div class="leer-hinweis" id="foto-leer">Noch kein Foto</div>
+        </div>
+        <div class="editor-werkzeuge">
+          <label class="foto-wahl">
+            <input type="file" name="foto" accept="image/*" id="foto-input">
+            <span>{{ 'Anderes Foto wählen' if original else 'Foto wählen' }}</span>
+          </label>
+          <div class="knopf-reihe">
+            <button type="button" class="knopf knopf-rand klein-knopf" id="foto-links" title="90° gegen den Uhrzeigersinn">↺ 90°</button>
+            <button type="button" class="knopf knopf-rand klein-knopf" id="foto-rechts" title="90° im Uhrzeigersinn">↻ 90°</button>
+            <button type="button" class="knopf knopf-rand klein-knopf" id="foto-reset">Ausschnitt zurücksetzen</button>
+          </div>
+          <label>Zoom <input type="range" id="foto-zoom" min="1" max="5" step="0.01" value="1"></label>
+          <p class="klein">Bild mit der Maus verschieben, mit dem Regler oder dem Mausrad zoomen. Der Rahmen entspricht genau 1,5 × 1,9 cm.
+          {% if gr == 'GAST' %}Ohne Foto wird das Gäste-Logo gedruckt.{% endif %}</p>
+          {% if m and m.foto %}<label class="haken"><input type="checkbox" name="foto_loeschen" value="1"> Foto entfernen</label>{% endif %}
+        </div>
+        <input type="hidden" name="foto_zuschnitt" id="foto-zuschnitt" value="">
       </div>
     </fieldset>
     {% endif %}
@@ -116,19 +132,128 @@ document.querySelectorAll('input[data-farbe]').forEach(r => r.addEventListener('
   t.className = t.className.replace(/farbe-\w+/, 'farbe-' + r.dataset.farbe);
 }));
 
-// Warnung bei ungespeicherten Änderungen
+// ---------- Foto-Editor: drehen, verschieben, zoomen ----------
+const editor = document.getElementById('foto-editor');
+let fotoGeaendert = () => {};
+if (editor) {
+  const cv = document.getElementById('foto-canvas'), ctx = cv.getContext('2d');
+  const feld = document.getElementById('foto-zuschnitt'), zoomEl = document.getElementById('foto-zoom');
+  const W = cv.width, H = cv.height;
+  const st = { img: null, r: 0, zoom: 1, cx: 0.5, cy: 0.5 };
+  let startJson = '';
+  const masse = () => {  // Größe des gedrehten Bildes
+    const quer = st.r % 180 !== 0;
+    return quer ? [st.img.naturalHeight, st.img.naturalWidth] : [st.img.naturalWidth, st.img.naturalHeight];
+  };
+  const skala = () => { const [rw, rh] = masse(); return Math.max(W / rw, H / rh) * st.zoom; };
+  function begrenzen() {
+    const [rw, rh] = masse(), s = skala();
+    const hw = W / s / rw / 2, hh = H / s / rh / 2;
+    st.cx = Math.min(Math.max(st.cx, hw), 1 - hw);
+    st.cy = Math.min(Math.max(st.cy, hh), 1 - hh);
+  }
+  function standard() {
+    st.zoom = 1; st.cx = 0.5;
+    const [rw, rh] = masse(), h = H / skala() / rh;
+    st.cy = (1 - h) * 0.35 + h / 2;  // Gesicht eher im oberen Drittel
+  }
+  function zuschnitt() {
+    const [rw, rh] = masse(), s = skala(), w = W / s / rw, h = H / s / rh, r4 = x => Math.round(x * 10000) / 10000;
+    return JSON.stringify({ r: st.r, x: r4(st.cx - w / 2), y: r4(st.cy - h / 2), w: r4(w), h: r4(h) });
+  }
+  let geplant = false;
+  function zeichnen() {
+    ctx.fillStyle = '#eef0f2'; ctx.fillRect(0, 0, W, H);
+    document.getElementById('foto-leer').hidden = !!st.img;
+    editor.classList.toggle('ohne-foto', !st.img);
+    if (!st.img) return;
+    begrenzen();
+    const [rw, rh] = masse(), s = skala();
+    ctx.save();
+    ctx.translate(W / 2 - st.cx * rw * s, H / 2 - st.cy * rh * s);
+    ctx.scale(s, s);
+    ctx.translate(rw / 2, rh / 2);
+    ctx.rotate(st.r * Math.PI / 180);
+    ctx.drawImage(st.img, -st.img.naturalWidth / 2, -st.img.naturalHeight / 2);
+    ctx.restore();
+    zoomEl.value = st.zoom;
+    const json = zuschnitt();
+    feld.value = json === startJson ? '' : json;  // unverändert -> nichts schicken
+    if (!geplant) { geplant = true; requestAnimationFrame(() => {
+      geplant = false;
+      const p = v.querySelector('img[data-slot="foto"]');
+      if (p) { p.className = ''; p.src = cv.toDataURL('image/jpeg', 0.85); }
+    }); }
+    fotoGeaendert();
+  }
+  function laden(url, z) {
+    const img = new Image();
+    img.onload = () => {
+      st.img = img; st.r = 0;
+      if (z) {
+        st.r = z.r || 0;
+        const [rw, rh] = masse();
+        st.zoom = Math.max(1, (W / (z.w * rw)) / Math.max(W / rw, H / rh));
+        st.cx = z.x + z.w / 2; st.cy = z.y + z.h / 2;
+      } else standard();
+      if (!startJson) { begrenzen(); startJson = zuschnitt(); }
+      zeichnen();
+      if (!z && url.startsWith('blob:')) feld.value = zuschnitt();  // neues Foto: Ausschnitt immer mitschicken
+    };
+    img.src = url;
+  }
+  let z0 = null;
+  try { z0 = editor.dataset.zuschnitt ? JSON.parse(editor.dataset.zuschnitt) : null; } catch (e) {}
+  if (editor.dataset.original) laden(editor.dataset.original, z0); else zeichnen();
+
+  document.getElementById('foto-input').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    e.target.nextElementSibling.textContent = f.name;
+    jeDrehung = {};
+    startJson = '-';  // neues Foto: jeder Ausschnitt gilt als Änderung
+    laden(URL.createObjectURL(f), null);
+  });
+  let jeDrehung = {};  // Ausschnitt je Drehung merken, damit Zurückdrehen den alten Zustand bringt
+  const drehen = d => {
+    if (!st.img) return;
+    jeDrehung[st.r] = { zoom: st.zoom, cx: st.cx, cy: st.cy };
+    st.r = (st.r + d + 360) % 360;
+    if (jeDrehung[st.r]) Object.assign(st, jeDrehung[st.r]); else standard();
+    zeichnen();
+  };
+  document.getElementById('foto-links').addEventListener('click', () => drehen(-90));
+  document.getElementById('foto-rechts').addEventListener('click', () => drehen(90));
+  document.getElementById('foto-reset').addEventListener('click', () => { if (st.img) { standard(); zeichnen(); } });
+  zoomEl.addEventListener('input', () => { st.zoom = +zoomEl.value; zeichnen(); });
+  cv.addEventListener('wheel', e => {
+    if (!st.img) return; e.preventDefault();
+    st.zoom = Math.min(5, Math.max(1, st.zoom * Math.exp(-e.deltaY * 0.0015))); zeichnen();
+  }, { passive: false });
+  let zug = null;
+  cv.addEventListener('pointerdown', e => { if (st.img) { zug = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); } });
+  cv.addEventListener('pointermove', e => {
+    if (!zug) return;
+    const f = W / cv.clientWidth, [rw, rh] = masse(), s = skala();
+    st.cx -= (e.clientX - zug.x) * f / s / rw;
+    st.cy -= (e.clientY - zug.y) * f / s / rh;
+    zug = { x: e.clientX, y: e.clientY }; zeichnen();
+  });
+  cv.addEventListener('pointerup', () => { zug = null; });
+  cv.addEventListener('pointercancel', () => { zug = null; });
+}
+
+// ---------- Warnung nur bei echten Änderungen ----------
 const form = document.getElementById('mform');
-let geaendert = false;
-form.addEventListener('input', () => { geaendert = true; document.getElementById('ungespeichert').hidden = false; });
-form.addEventListener('change', () => { geaendert = true; document.getElementById('ungespeichert').hidden = false; });
+const hinweis = document.getElementById('ungespeichert');
+function zustand() {
+  return JSON.stringify([...new FormData(form)].map(([k, w]) => [k, w instanceof File ? w.name : w]));
+}
+let start = zustand(), geaendert = false;
+function pruefen() { geaendert = zustand() !== start; hinweis.hidden = !geaendert; }
+fotoGeaendert = pruefen;
+form.addEventListener('input', pruefen);
+form.addEventListener('change', pruefen);
 form.addEventListener('submit', () => { geaendert = false; });
 addEventListener('beforeunload', e => { if (geaendert) { e.preventDefault(); e.returnValue = ''; } });
-const fi = document.getElementById('foto-input');
-if (fi) fi.addEventListener('change', () => {
-  const f = fi.files[0]; if (!f) return;
-  const img = v.querySelector('img[data-slot="foto"]');
-  img.className = ''; img.src = URL.createObjectURL(f);
-  fi.nextElementSibling.textContent = f.name;
-});
 </script>
 {% endblock %}

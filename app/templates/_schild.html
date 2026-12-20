@@ -23,11 +23,14 @@
     <td class="foto" rowspan="2">{{ bild(links, media, '' if ist_foto else 'logo', 'foto', ph=ph) }}</td>
     <td class="name" data-feld="vorname" style="font-size: {{ fs(r.vorname) }}">{{ r.vorname }}</td>
     <td class="dg" rowspan="2">{{ bild(r.dienstgrad_bild, media, slot='dienstgrad', ph=ph) }}</td>
-    <td class="zusatz">{{ bild(r.masch_bild, media, slot='masch', ph=ph) }}</td>
+    {# eine durchgehende Zelle wie in der Word-Vorlage: oben Maschinist, unten Rettungsdienst #}
+    <td class="zusatz" rowspan="2">
+      <div class="zusatz-oben">{{ bild(r.masch_bild, media, slot='masch', ph=ph) }}</div>
+      <div class="zusatz-unten">{{ bild(r.rd_bild, media, slot='rd', ph=ph) }}</div>
+    </td>
   </tr>
   <tr>
     <td class="name" data-feld="nachname" style="font-size: {{ fs(r.nachname) }}"><b>{{ r.nachname }}</b></td>
-    <td class="zusatz">{{ bild(r.rd_bild, media, slot='rd', ph=ph) }}</td>
   </tr>
   {% endif %}
 </table>

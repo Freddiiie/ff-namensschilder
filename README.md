@@ -8,8 +8,10 @@ und zum gezielten Drucken der Namensschilder im Layout der bisherigen Word-Vorla
 * **Druckliste**: Schilder aus allen Bereichen sammeln, dann als PDF drucken.
   Der Filter **„Neu zu drucken“** zeigt alles, was seit dem letzten Druck geändert wurde.
 * **Abzeichen** (Dienstgrade, Maschinist B/C/C1, RH/RS/NS/NA/RA, Jugendflamme, Leistungsspange, Logos) einmal hochladen, dann per Klick zuweisen.
-* **Import** der alten Word-Dateien über *Einstellungen*.
-* **PDF** mit exakten Maßen wie die Vorlage: Schild 80 × 19 mm, Foto 1,5 × 1,9 cm, 26 Schilder pro A4-Seite.
+* **Import** der alten Word-Dateien über *Einstellungen*, inklusive Zuschnitt und Drehung der Fotos aus Word.
+* **Foto bearbeiten**: drehen, verschieben und zoomen, das Original bleibt gespeichert.
+* **PDF** mit exakten Maßen wie die Vorlage: Schild 80 × 19 mm mit je 1,5 mm Rand oben und unten (Zuschnitt 80 × 22 mm), Foto 1,5 × 1,9 cm,
+  24 Schilder pro A4-Seite mit durchgezogenen Schnittlinien wie in der Word-Vorlage.
   Immer mit **100 % / „Tatsächliche Größe“** drucken.
 
 Technik: ein Container (Python/Flask, SQLite, WeasyPrint). Alle Daten liegen im Volume `namensschilder-daten`.

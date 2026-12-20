@@ -8,6 +8,7 @@ Gleiche Bilder werden nur einmal als Abzeichen angelegt ("Import 1", "Import 2",
 Danach unter "Abzeichen & Dienstgrade" sinnvoll benennen (OFM, RS, C1, Stufe 3 …).
 """
 import io
+import json
 import os
 import re
 import sys
@@ -35,8 +36,21 @@ def text(el):
     return "".join(t.text or "" for t in el.iter(W + "t")).strip()
 
 
-def bilder(cell, rels, zf):
-    """Liefert [(bytes, unten?)] aller Bilder einer Zelle."""
+def word_zuschnitt(drawing):
+    """Zuschnitt und Drehung, die in Word am Bild eingestellt wurden (srcRect / xfrm rot)."""
+    rect = drawing.find(".//a:srcRect", NS)
+    l, t, r, b = (int(rect.get(k, 0)) / 100000 if rect is not None else 0 for k in "ltrb")
+    xfrm = drawing.find(".//a:xfrm", NS)
+    grad = round(int(xfrm.get("rot", 0)) / 60000 / 90) * 90 % 360 if xfrm is not None else 0
+    x0, x1, y0, y1 = l, 1 - r, t, 1 - b  # Ausschnitt im ungedrehten Bild
+    # in die Koordinaten des (im Uhrzeigersinn) gedrehten Bildes umrechnen
+    x0, x1, y0, y1 = {0: (x0, x1, y0, y1), 90: (1 - y1, 1 - y0, x0, x1),
+                      180: (1 - x1, 1 - x0, 1 - y1, 1 - y0), 270: (y0, y1, 1 - x1, 1 - x0)}[grad]
+    return {"r": grad, "x": x0, "y": y0, "w": max(x1 - x0, 0.01), "h": max(y1 - y0, 0.01)}
+
+
+def bilder(cell, rels, zf, mit_zuschnitt=False):
+    """Liefert [(bytes, unten?)] aller Bilder einer Zelle (mit_zuschnitt: [(bytes, zuschnitt)])."""
     out = []
     for drawing in cell.iter(W + "drawing"):
         blip = drawing.find(".//a:blip", NS)
@@ -44,7 +58,8 @@ def bilder(cell, rels, zf):
             continue
         off = drawing.find("wp:anchor/wp:positionV/wp:posOffset", NS)
         unten = off is not None and int(off.text) > HALBE_HOEHE_EMU
-        out.append((zf.read("word/" + rels[blip.get(R_EMBED)]), unten))
+        daten = zf.read("word/" + rels[blip.get(R_EMBED)])
+        out.append((daten, word_zuschnitt(drawing) if mit_zuschnitt else unten))
     return out
 
 
@@ -125,9 +140,14 @@ def importiere(pfad, gruppe, db):
                 shd = co[1].find("w:tcPr/w:shd", NS)
                 fill = (shd.get(W + "fill") or "").upper() if shd is not None else ""
                 m["farbe"] = {"FFFF00": "gelb", "CC0000": "rot"}.get(fill, "weiss")
-            for b, _ in bilder(co[0], rels, zf):
-                if gruppe == "FF" and len(b) > 60000:  # echtes Foto
-                    m["foto"] = webapp.save_image(FileStorage(io.BytesIO(b), filename="f.jpg"), foto=True)
+            for b, wz in bilder(co[0], rels, zf, mit_zuschnitt=True):
+                if gruppe == "FF" and len(b) > 60000:  # echtes Foto: Original + Zuschnitt wie in Word
+                    orig = webapp.speichere_original(io.BytesIO(b))
+                    with Image.open(os.path.join(webapp.UPLOADS, orig)) as o:
+                        bild_b, bild_h = webapp.drehe(o, wz["r"]).size
+                    z = {k: round(v, 4) if k != "r" else v
+                         for k, v in webapp.zuschnitt_einpassen(wz, bild_b, bild_h).items()}
+                    m.update(foto=webapp.schneide_zu(orig, z), foto_original=orig, foto_zuschnitt=json.dumps(z))
                 else:  # Logo: DJF bzw. Wappen -> Standard-Logo der Gruppe
                     if gruppe == "FF":
                         m["gruppe"] = "GAST"
