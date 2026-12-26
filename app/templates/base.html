@@ -10,7 +10,7 @@
 </head>
 <body class="thema-{{ gr or 'neutral' }}">
 <header class="kopf">
-  <a class="marke" href="{{ url_for('start') }}"><span class="marke-icon">▦</span> Namensschilder</a>
+  <a class="marke" href="{{ url_for('start') }}"><span class="marke-icon">▦</span> Namensschilder <span class="version" title="Version">v{{ VERSION }}</span></a>
   <nav class="haupt">
     <a href="{{ url_for('gruppe', gruppe='FF') }}" class="tab tab-FF {{ 'aktiv' if gr == 'FF' }}">Feuerwehr</a>
     <a href="{{ url_for('gruppe', gruppe='JF') }}" class="tab tab-JF {{ 'aktiv' if gr == 'JF' }}">Jugendfeuerwehr</a>

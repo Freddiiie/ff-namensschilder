@@ -9,6 +9,7 @@ from flask import (Flask, Response, abort, flash, g, redirect, render_template,
                    request, send_from_directory, url_for)
 from PIL import Image, ImageOps
 
+VERSION = "0.4"
 DATA = os.environ.get("DATA_DIR", "/data")
 DB = os.path.join(DATA, "namensschilder.db")
 UPLOADS = os.path.join(DATA, "uploads")
@@ -94,14 +95,19 @@ def close_db(_exc):
         conn.close()
 
 
+MIGRATIONEN = [  # neue Spalten späterer Versionen
+    ("farbe", "TEXT NOT NULL DEFAULT 'weiss'"),  # 0.2
+    ("foto_original", "TEXT"),                    # 0.3
+    ("foto_zuschnitt", "TEXT"),                   # 0.3
+]
+
 with app.app_context():
     db().executescript(SCHEMA)
-    spalten = {r["name"] for r in db().execute("PRAGMA table_info(mitglied)")}
-    if "farbe" not in spalten:  # ab Version 0.2
-        db().execute("ALTER TABLE mitglied ADD COLUMN farbe TEXT NOT NULL DEFAULT 'weiss'")
-    if "foto_original" not in spalten:  # ab Version 0.3
-        db().execute("ALTER TABLE mitglied ADD COLUMN foto_original TEXT")
-        db().execute("ALTER TABLE mitglied ADD COLUMN foto_zuschnitt TEXT")
+    for spalte, typ in MIGRATIONEN:
+        try:
+            db().execute(f"ALTER TABLE mitglied ADD COLUMN {spalte} {typ}")
+        except sqlite3.OperationalError:
+            pass  # gibt es schon (oder ein zweiter Worker war schneller)
     db().commit()
 
 
@@ -206,8 +212,61 @@ def standard_logos():
 @app.context_processor
 def globals_():
     n = db().execute("SELECT COUNT(*) FROM druckliste").fetchone()[0]
-    return {"GRUPPEN": GRUPPEN, "KATEGORIEN": KATEGORIEN, "FARBEN": FARBEN, "druck_anzahl": n,
+    return {"GRUPPEN": GRUPPEN, "KATEGORIEN": KATEGORIEN, "FARBEN": FARBEN, "druck_anzahl": n, "VERSION": VERSION, "M": masse(),
             "standard_logo": standard_logos()}
+
+
+MASSE_STANDARD = {"breite": 80.0, "hoehe": 22.0, "rand_oben": 1.5, "rand_unten": 1.5}
+SEITE = (210.0, 297.0, 10.0)  # A4 und Mindestrand in mm
+
+
+def masse():
+    """Druckmaße aus den Einstellungen plus daraus berechnete Werte (alles in mm)."""
+    m = {k: float(einstellung(f"mass_{k}", v) or v) for k, v in MASSE_STANDARD.items()}
+    m["schild"] = round(m["hoehe"] - m["rand_oben"] - m["rand_unten"], 2)   # Höhe des eigentlichen Schilds
+    m["foto"] = round(m["schild"] * 15 / 19, 2)                            # Foto behält 1,5 : 1,9
+    m["rechts_ff"] = 20.0                                                   # Dienstgrad + Zusatz
+    m["name"] = round(m["breite"] - m["foto"] - m["rechts_ff"], 2)          # Namensfeld nimmt den Rest
+    m["spalten"] = max(1, int((SEITE[0] - 2 * SEITE[2]) // m["breite"]))
+    m["reihen"] = max(1, int((SEITE[1] - 2 * SEITE[2]) // m["hoehe"]))
+    m["pro_seite"] = m["spalten"] * m["reihen"]
+    m["links"] = round((SEITE[0] - m["spalten"] * m["breite"]) / 2, 2)
+    m["oben"] = round((SEITE[1] - m["reihen"] * m["hoehe"]) / 2, 2)
+    m["schrift"] = round(16 * m["schild"] / 19, 1)
+    return m
+
+
+def masse_pruefen(werte):
+    """Fehlermeldung oder None."""
+    b, h, o, u = (werte[k] for k in ("breite", "hoehe", "rand_oben", "rand_unten"))
+    if not 50 <= b <= 190:
+        return "Die Gesamtbreite muss zwischen 50 und 190 mm liegen."
+    if not 10 <= h <= 100:
+        return "Die Gesamthöhe muss zwischen 10 und 100 mm liegen."
+    if o < 0 or u < 0:
+        return "Ränder dürfen nicht negativ sein."
+    schild = h - o - u
+    if schild < 8:
+        return "Nach Abzug der Ränder bleiben weniger als 8 mm für das Schild."
+    if b - schild * 15 / 19 - 20 < 25:
+        return "Bei dieser Breite bleibt zu wenig Platz für den Namen (mindestens 25 mm)."
+    return None
+
+
+def normname(text):
+    return " ".join((text or "").split()).casefold()
+
+
+def finde_dubletten(vorname, nachname, ohne_id=None, gruppe=None):
+    """Mitglieder mit gleichem Vor- und Nachnamen (Groß-/Kleinschreibung und Leerzeichen egal),
+    optional nur in einer Gruppe. Gäste sind ausgenommen, weil dort „Gast / FF …“ absichtlich
+    mehrfach vorkommt. Dieselbe Person in FF und JF ist erlaubt (z. B. Betreuer)."""
+    v, n = normname(vorname), normname(nachname)
+    if not (v or n):
+        return []
+    return [r for r in db().execute("SELECT id, gruppe, vorname, nachname, aktiv FROM mitglied WHERE gruppe != 'GAST'")
+            if normname(r["vorname"]) == v and normname(r["nachname"]) == n and r["id"] != ohne_id
+            and (gruppe is None or r["gruppe"] == gruppe)]
 
 
 def ist_neu(r):
@@ -281,6 +340,18 @@ def mitglied(gruppe=None, mid=None):
         }
         for s in SLOTS:
             werte[f"{s}_id"] = int(f[f"{s}_id"]) if f.get(f"{s}_id") else None
+        doppelt = [] if gruppe == "GAST" else finde_dubletten(werte["vorname"], werte["nachname"], mid, gruppe)
+        if doppelt and not f.get("dublette_ok"):
+            flash(f"Nicht gespeichert: {werte['vorname']} {werte['nachname']} gibt es in dieser Gruppe schon. "
+                  "Bitte bestätigen, wenn es eine andere Person ist.")
+            ansicht = {**(dict(m) if m else {"id": None, "foto": None, "foto_original": None,
+                                                   "foto_zuschnitt": None, "logo_bild": None}),
+                       **werte, "in_druckliste": bool(f.get("drucken"))}
+            for s in SLOTS:  # Bilder für die Vorschau
+                row = db().execute("SELECT bild FROM abzeichen WHERE id=?", (werte[f"{s}_id"],)).fetchone()
+                ansicht[f"{s}_bild"] = row["bild"] if row else None
+            return render_template("mitglied.html", m=ansicht, gr=gruppe, abz=abzeichen_nach_kategorie(),
+                                   slots=SLOTS_JE_GRUPPE[gruppe], doppelt=doppelt)
         werte.update(foto_werte(f, request.files.get("foto"), m))
 
         if m and not any(werte[k] != m[k] for k in werte if k != "geaendert"):
@@ -328,6 +399,19 @@ def foto_werte(f, datei, m):
         orig = alt["foto_original"] or alt["foto"]  # alte Fotos ohne Original: das bisherige Bild ist das Original
         return {"foto": schneide_zu(orig, z), "foto_original": orig, "foto_zuschnitt": json.dumps(z)}
     return alt
+
+
+@app.route("/dubletten/pruefen")
+def dubletten_pruefen():
+    """Für die Live-Prüfung im Formular."""
+    if request.args.get("gruppe") == "GAST":
+        return {"treffer": []}
+    treffer = finde_dubletten(request.args.get("vorname"), request.args.get("nachname"),
+                              request.args.get("id", type=int))
+    gr = request.args.get("gruppe")
+    return {"treffer": [{"id": r["id"], "name": f"{r['vorname']} {r['nachname']}", "gleich": r["gruppe"] == gr,
+                         "gruppe": GRUPPEN[r["gruppe"]]["kurz"], "aktiv": bool(r["aktiv"]),
+                         "url": url_for("mitglied", mid=r["id"])} for r in treffer]}
 
 
 @app.route("/mitglied/<int:mid>/loeschen", methods=["POST"])
@@ -433,6 +517,21 @@ def einstellungen():
             for gr in GRUPPEN:
                 setze_einstellung(f"logo_{gr}", f.get(f"logo_{gr}") or "")
             flash("Standard-Logos gespeichert.")
+        elif f.get("aktion") == "masse":
+            if f.get("standard"):
+                werte = dict(MASSE_STANDARD)
+            else:
+                try:
+                    werte = {k: round(float(f.get(k, "").replace(",", ".")), 2) for k in MASSE_STANDARD}
+                except ValueError:
+                    werte = None
+            fehler = "Bitte nur Zahlen eintragen." if werte is None else masse_pruefen(werte)
+            if fehler:
+                flash(f"Maße nicht gespeichert: {fehler}")
+            else:
+                for k, v in werte.items():
+                    setze_einstellung(f"mass_{k}", str(v))
+                flash("Druckmaße gespeichert.")
         elif f.get("aktion") == "schrift":
             for feld, ziel in (("regular", "BerlinTypeOffice-Regular.ttf"),
                                ("bold", "BerlinTypeOffice-Bold.ttf")):
@@ -454,7 +553,11 @@ def einstellungen():
         return redirect(url_for("einstellungen"))
     schriften = {n: os.path.exists(os.path.join(FONTS, n))
                  for n in ("BerlinTypeOffice-Regular.ttf", "BerlinTypeOffice-Bold.ttf")}
-    return render_template("einstellungen.html", logos=abzeichen_nach_kategorie()["logo"],
+    gruppen_doppelt = {}
+    for r in db().execute("SELECT id, gruppe, vorname, nachname, aktiv FROM mitglied WHERE gruppe != 'GAST'"):
+        gruppen_doppelt.setdefault((r["gruppe"], normname(r["vorname"]), normname(r["nachname"])), []).append(r)
+    dubletten = [v for v in gruppen_doppelt.values() if len(v) > 1]
+    return render_template("einstellungen.html", logos=abzeichen_nach_kategorie()["logo"], dubletten=dubletten,
                            aktuell={gr: einstellung(f"logo_{gr}") for gr in GRUPPEN},
                            schriften=schriften)
 

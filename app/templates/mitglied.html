@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_schild.html" import schild %}
-{% block titel %}{{ 'Bearbeiten' if m else 'Neu' }} · {{ GRUPPEN[gr].kurz }}{% endblock %}
+{% block titel %}{{ 'Bearbeiten' if m and m.id else 'Neu' }} · {{ GRUPPEN[gr].kurz }}{% endblock %}
 {% block content %}
 {% set leer = {'gruppe': gr, 'vorname': 'Vorname', 'nachname': 'Nachname'} %}
 <section class="band band-schmal">
   <div>
     <a href="{{ url_for('gruppe', gruppe=gr) }}" class="zurueck">← {{ GRUPPEN[gr].name }}</a>
-    <h1>{{ (m.vorname ~ ' ' ~ m.nachname) if m else 'Neues Mitglied' }}</h1>
+    <h1>{{ (m.vorname ~ ' ' ~ m.nachname) if m and m.id else 'Neues Mitglied' }}</h1>
   </div>
 </section>
 
@@ -17,6 +17,12 @@
       <div class="zwei">
         <label>Vorname <input name="vorname" value="{{ m.vorname if m else '' }}" data-feld="vorname" autofocus required></label>
         <label>Nachname <input name="nachname" value="{{ m.nachname if m else '' }}" data-feld="nachname" required></label>
+      </div>
+      <div class="dubletten" id="dubletten" {{ '' if doppelt else 'hidden' }}>
+        <strong id="dubletten-titel">Diesen Namen gibt es in dieser Gruppe schon:</strong>
+        <ul id="dubletten-liste">{% for d in doppelt or [] %}<li><a href="{{ url_for('mitglied', mid=d.id) }}" target="_blank">{{ d.vorname }} {{ d.nachname }}</a> ({{ GRUPPEN[d.gruppe].kurz }}{{ '' if d.aktiv else ', inaktiv' }})</li>{% endfor %}</ul>
+        <label class="haken" id="dublette-ok-zeile"><input type="checkbox" name="dublette_ok" value="1" id="dublette-ok"> Das ist eine andere Person, trotzdem speichern</label>
+        {% if doppelt %}<p class="klein">Ein eben gewähltes neues Foto muss danach noch einmal ausgewählt werden.</p>{% endif %}
       </div>
       {% if gr == 'GAST' %}<p class="klein">Bei Gästen steht oft „Gast“ als Vorname und die Wehr als Nachname, z. B. „FF Frohnau“.</p>{% endif %}
       <label class="haken"><input type="checkbox" name="aktiv" value="1" {{ 'checked' if not m or m.aktiv }}> aktiv</label>
@@ -102,12 +108,12 @@
       <label class="haken"><input type="checkbox" name="drucken" value="1" {{ 'checked' if not m or m.in_druckliste }}> auf die Druckliste setzen</label>
       <p class="ungespeichert" id="ungespeichert" hidden>Ungespeicherte Änderungen</p>
       <button class="knopf voll">Speichern</button>
-      {% if not m %}<button name="weiter" value="1" class="knopf knopf-rand voll">Speichern &amp; nächstes</button>{% endif %}
+      {% if not (m and m.id) %}<button name="weiter" value="1" class="knopf knopf-rand voll">Speichern &amp; nächstes</button>{% endif %}
     </div>
   </aside>
 </form>
 
-{% if m %}
+{% if m and m.id %}
 <form method="post" action="{{ url_for('mitglied_loeschen', mid=m.id) }}" class="gefahr-zone">
   <button class="knopf knopf-gefahr" onclick="return confirm('{{ m.vorname }} {{ m.nachname }} wirklich löschen?')">Mitglied löschen</button>
 </form>
@@ -242,6 +248,30 @@ if (editor) {
   cv.addEventListener('pointercancel', () => { zug = null; });
 }
 
+// ---------- Dublettenprüfung beim Tippen ----------
+const dubBox = document.getElementById('dubletten'), dubListe = document.getElementById('dubletten-liste');
+let dubTreffer = dubBox.hidden ? 0 : dubListe.children.length, dubTimer = null;
+function dubPruefen() {
+  clearTimeout(dubTimer);
+  dubTimer = setTimeout(async () => {
+    const q = new URLSearchParams({ vorname: form.vorname.value, nachname: form.nachname.value,
+                                    gruppe: '{{ gr }}', id: '{{ m.id if m and m.id else "" }}' });
+    const j = await (await fetch('{{ url_for("dubletten_pruefen") }}?' + q)).json();
+    dubTreffer = j.treffer.filter(t => t.gleich).length;  // nur gleiche Gruppe muss bestätigt werden
+    document.getElementById('dubletten-titel').textContent = dubTreffer
+      ? 'Diesen Namen gibt es in dieser Gruppe schon:' : 'Hinweis: Diesen Namen gibt es in einer anderen Gruppe:';
+    document.getElementById('dublette-ok-zeile').hidden = !dubTreffer;
+    dubListe.replaceChildren(...j.treffer.map(t => {
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = t.url; a.target = '_blank'; a.textContent = t.name;
+      li.append(a, ` (${t.gruppe}${t.aktiv ? '' : ', inaktiv'})`);
+      return li;
+    }));
+    dubBox.hidden = !j.treffer.length;
+  }, 350);
+}
+document.querySelectorAll('input[data-feld]').forEach(i => i.addEventListener('input', dubPruefen));
+
 // ---------- Warnung nur bei echten Änderungen ----------
 const form = document.getElementById('mform');
 const hinweis = document.getElementById('ungespeichert');
@@ -253,7 +283,15 @@ function pruefen() { geaendert = zustand() !== start; hinweis.hidden = !geaender
 fotoGeaendert = pruefen;
 form.addEventListener('input', pruefen);
 form.addEventListener('change', pruefen);
-form.addEventListener('submit', () => { geaendert = false; });
+form.addEventListener('submit', e => {
+  if (dubTreffer && !document.getElementById('dublette-ok').checked) {
+    e.preventDefault();
+    dubBox.classList.add('blinken'); setTimeout(() => dubBox.classList.remove('blinken'), 900);
+    dubBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  geaendert = false;
+});
 addEventListener('beforeunload', e => { if (geaendert) { e.preventDefault(); e.returnValue = ''; } });
 </script>
 {% endblock %}

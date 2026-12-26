@@ -126,7 +126,7 @@ def importiere(pfad, gruppe, db):
         if not webapp.einstellung(f"logo_{gr}"):
             webapp.setze_einstellung(f"logo_{gr}", str(aid))
 
-    anzahl = 0
+    anzahl, uebersprungen = 0, []
     for oben, unten in zip(zeilen[0::2], zeilen[1::2]):
         zo, zu = oben.findall("w:tc", NS), unten.findall("w:tc", NS)
         breite = len(zo) // 2
@@ -135,6 +135,11 @@ def importiere(pfad, gruppe, db):
             vorname, nachname = text(co[1]), text(cu[1])
             if not (vorname or nachname) or (vorname, nachname) == ("Vorname", "Name"):
                 continue
+            if gruppe == "JF" or not any(b for b, _ in bilder(co[0], rels, zf) if len(b) <= 60000):
+                # Gäste (Logo statt Foto) dürfen mehrfach vorkommen, alle anderen nicht
+                if webapp.finde_dubletten(vorname, nachname, gruppe=gruppe):
+                    uebersprungen.append(f"{vorname} {nachname}")
+                    continue
             m = {"gruppe": gruppe, "vorname": vorname, "nachname": nachname}
             if gruppe == "FF":
                 shd = co[1].find("w:tcPr/w:shd", NS)
@@ -168,8 +173,12 @@ def importiere(pfad, gruppe, db):
                        list(m.values()))
             anzahl += 1
     db.commit()
-    return (f"{anzahl} Schilder importiert, {len(cache) - neu_vorher} neue Abzeichen angelegt. "
-            "Bitte unter „Abzeichen“ die Namen „Import …“ anpassen.")
+    meldung = (f"{anzahl} Schilder importiert, {len(cache) - neu_vorher} neue Abzeichen angelegt. "
+               "Bitte unter „Abzeichen“ die Namen „Import …“ anpassen.")
+    if uebersprungen:
+        meldung += (f" {len(uebersprungen)} übersprungen, weil schon vorhanden: "
+                    + ", ".join(uebersprungen[:8]) + (" …" if len(uebersprungen) > 8 else "") + ".")
+    return meldung
 
 
 if __name__ == "__main__":

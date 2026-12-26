@@ -160,7 +160,7 @@ label.haken { flex-direction: row !important; align-items: center; gap: 8px !imp
 .farbfeld { width: 70px; height: 26px; display: grid; place-items: center; border: 1px solid #000; font-weight: 700; font-size: 13px; }
 .farbfeld-weiss { background: #fff; color: #000; }
 .farbfeld-gelb { background: #ffff00; color: #000; }
-.farbfeld-rot { background: #cc0000; color: #fff; }
+.farbfeld-rot { background: #cc0000; color: #000; }
 .farb-kachel { width: 110px !important; gap: 6px; }
 label.spange img { height: 32px; }
 .ungespeichert { margin: 0; color: #8a5a00; background: #fff3d6; border-radius: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
@@ -177,3 +177,41 @@ label.spange img { height: 32px; }
 .knopf-reihe { display: flex; gap: 6px; flex-wrap: wrap; }
 .foto-editor.ohne-foto .knopf-reihe, .foto-editor.ohne-foto label:has(#foto-zoom) { opacity: .4; pointer-events: none; }
 input[type=range] { padding: 0; border: 0; accent-color: var(--akzent); }
+
+/* ---------- ab Version 0.4 ---------- */
+.dubletten { background: #fff3d6; border: 1.5px solid #f0c36d; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.dubletten[hidden] { display: none; }
+.dubletten ul { margin: 6px 0; padding-left: 20px; }
+.dubletten.blinken { animation: blinken .3s 3; }
+@keyframes blinken { 50% { background: #ffd98a; } }
+@media (prefers-reduced-motion: reduce) { .dubletten.blinken { animation: none; outline: 2px solid #c47f00; } }
+.version { font-size: 11px; font-weight: 500; opacity: .6; margin-left: 2px; }
+.dubletten-tabelle { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dubletten-tabelle td { border-top: 1px solid var(--linie); padding: 6px 4px; vertical-align: top; }
+label.haken[hidden] { display: none !important; }
+.masse-block { margin-top: 0; margin-bottom: 16px; }
+.masse-inhalt { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.masse-felder { display: flex; flex-direction: column; gap: 10px; min-width: 240px; }
+.einheit { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.einheit input { width: 7em; }
+.masse-ergebnis { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 6px 0; font-size: 14px; }
+.masse-ergebnis dt { color: var(--grau); }
+.masse-ergebnis dd { margin: 0; font-weight: 600; }
+.fehler { color: var(--ff); font-weight: 600; font-size: 14px; margin: 0; }
+.fehler[hidden] { display: none; }
+.knoepfe-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.masse-vorschau { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.mass-schild { outline: 1px solid #000; background: #fff; }
+.v-rand { background: repeating-linear-gradient(45deg, #fff 0 4px, #e9edf1 4px 8px); position: relative; }
+.v-rand span { position: absolute; right: -64px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--grau); white-space: nowrap; }
+.v-kern { display: grid; border: 2px solid #000; }
+.v-kern > div { border-right: 1px solid #000; display: grid; place-items: center; font-size: 11px; color: var(--grau); overflow: hidden; }
+.v-kern > div:last-child { border-right: 0; }
+.v-foto { background: #dfe4e8; }
+.v-name { grid-template-rows: 1fr 1fr; color: #000 !important; }
+.v-name span, .v-name b { display: grid; place-items: center; width: 100%; height: 100%; }
+.v-name span { border-bottom: 1px solid #000; }
+.v-zusatz { grid-template-rows: 1fr 1fr; }
+.v-masslinie { border-top: 1px solid var(--grau); text-align: center; font-size: 12px; color: var(--grau); padding-top: 2px; }
+.v-blatt { position: relative; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); margin-top: 8px; }
+.v-blatt div { position: absolute; outline: 0.5px solid #7a8590; background: #f2f4f6; }

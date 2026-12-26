@@ -1,7 +1,89 @@
 {% extends "base.html" %}
-{% block titel %}Einstellungen{% endblock %}
+{% block titel %}Einstellungen<script>
+{
+  const $ = id => document.getElementById(id), S = 3.2;  // Vorschau: 3,2 px je mm
+  const zahl = el => parseFloat(String(el.value).replace(',', '.'));
+  const fmt = x => (Math.round(x * 100) / 100).toLocaleString('de-DE');
+  function neu() {
+    const b = zahl($('m-breite')), h = zahl($('m-hoehe')), o = zahl($('m-oben')), u = zahl($('m-unten'));
+    const schild = h - o - u, foto = schild * 15 / 19, name = b - foto - 20;
+    let fehler = '';
+    if (!(b >= 50 && b <= 190)) fehler = 'Die Gesamtbreite muss zwischen 50 und 190 mm liegen.';
+    else if (!(h >= 10 && h <= 100)) fehler = 'Die Gesamthöhe muss zwischen 10 und 100 mm liegen.';
+    else if (!(o >= 0 && u >= 0)) fehler = 'Ränder dürfen nicht negativ sein.';
+    else if (schild < 8) fehler = 'Nach Abzug der Ränder bleiben weniger als 8 mm für das Schild.';
+    else if (name < 25) fehler = 'Bei dieser Breite bleibt zu wenig Platz für den Namen (mindestens 25 mm).';
+    $('m-fehler').hidden = !fehler; $('m-fehler').textContent = fehler;
+    if (fehler) return;
+    const sp = Math.max(1, Math.floor(190 / b)), re = Math.max(1, Math.floor(277 / h));
+    $('e-schild').textContent = fmt(schild) + ' mm';
+    $('e-foto').textContent = fmt(foto) + ' × ' + fmt(schild) + ' mm';
+    $('e-name').textContent = fmt(name) + ' mm breit';
+    $('e-seite').textContent = `${sp} × ${re} = ${sp * re} Schilder`;
+    $('v-schild').style.width = b * S + 'px';
+    $('v-oben').style.height = o * S + 'px'; $('v-unten').style.height = u * S + 'px';
+    $('v-oben-t').textContent = o ? fmt(o) + ' mm' : ''; $('v-unten-t').textContent = u ? fmt(u) + ' mm' : '';
+    $('v-kern').style.height = schild * S + 'px';
+    $('v-kern').style.gridTemplateColumns = `${foto * S}px 1fr ${9.9 * S}px ${10.1 * S}px`;
+    $('v-name').style.fontSize = Math.max(9, 16 * schild / 19 * S / 3.8) + 'px';
+    $('v-breite-t').style.width = b * S + 'px';
+    $('v-breite-t').textContent = fmt(b) + ' × ' + fmt(h) + ' mm';
+    // A4-Blatt
+    const B = 0.6, blatt = $('v-blatt');
+    blatt.style.width = 210 * B + 'px'; blatt.style.height = 297 * B + 'px';
+    const l = (210 - sp * b) / 2, t = (297 - re * h) / 2;
+    blatt.replaceChildren(...Array.from({ length: sp * re }, (_, i) => {
+      const d = document.createElement('div');
+      d.style.cssText = `left:${(l + (i % sp) * b) * B}px;top:${(t + Math.floor(i / sp) * h) * B}px;width:${b * B}px;height:${h * B}px`;
+      return d;
+    }));
+  }
+  ['m-breite', 'm-hoehe', 'm-oben', 'm-unten'].forEach(id => $(id).addEventListener('input', neu));
+  neu();
+}
+</script>
+{% endblock %}
 {% block content %}
-<section class="band band-neutral"><div><h1>Einstellungen</h1></div></section>
+<section class="band band-neutral"><div><h1>Einstellungen</h1><p>Version {{ VERSION }}</p></div></section>
+
+<form method="post" class="block masse-block" id="masse-form">
+  <h2>Druckmaße</h2>
+  <p class="klein">Ein Schild zum Ausschneiden besteht aus Rand oben, dem eigentlichen Schild und Rand unten. Die Schnittlinien liegen außen um die Gesamtmaße.</p>
+  <div class="masse-inhalt">
+    <div class="masse-felder">
+      <input type="hidden" name="aktion" value="masse">
+      <label>Gesamtbreite <span class="einheit"><input type="number" name="breite" id="m-breite" step="0.1" min="50" max="190" value="{{ "%g"|format(M.breite) }}"> mm</span></label>
+      <label>Gesamthöhe <span class="einheit"><input type="number" name="hoehe" id="m-hoehe" step="0.1" min="10" max="100" value="{{ "%g"|format(M.hoehe) }}"> mm</span></label>
+      <label>Oberer Rand <span class="einheit"><input type="number" name="rand_oben" id="m-oben" step="0.1" min="0" value="{{ "%g"|format(M.rand_oben) }}"> mm</span></label>
+      <label>Unterer Rand <span class="einheit"><input type="number" name="rand_unten" id="m-unten" step="0.1" min="0" value="{{ "%g"|format(M.rand_unten) }}"> mm</span></label>
+      <dl class="masse-ergebnis">
+        <dt>Schildhöhe</dt><dd id="e-schild">{{ M.schild }} mm</dd>
+        <dt>Foto</dt><dd id="e-foto">{{ M.foto }} × {{ M.schild }} mm</dd>
+        <dt>Namensfeld</dt><dd id="e-name">{{ M.name }} mm breit</dd>
+        <dt>Pro A4-Seite</dt><dd id="e-seite">{{ M.spalten }} × {{ M.reihen }} = {{ M.pro_seite }} Schilder</dd>
+      </dl>
+      <p class="fehler" id="m-fehler" hidden></p>
+      <div class="knoepfe-links">
+        <button class="knopf">Speichern</button>
+        <button name="standard" value="1" class="knopf knopf-rand" formnovalidate>Standard (80 × 22, Rand 1,5)</button>
+      </div>
+    </div>
+    <div class="masse-vorschau">
+      <div class="mass-schild" id="v-schild">
+        <div class="v-rand v-rand-oben" id="v-oben"><span id="v-oben-t"></span></div>
+        <div class="v-kern" id="v-kern">
+          <div class="v-foto" id="v-foto">Foto</div>
+          <div class="v-name" id="v-name"><span>Vorname</span><b>Nachname</b></div>
+          <div class="v-dg">DG</div><div class="v-zusatz"><span>M</span><span>RD</span></div>
+        </div>
+        <div class="v-rand v-rand-unten" id="v-unten"><span id="v-unten-t"></span></div>
+      </div>
+      <div class="v-masslinie" id="v-breite-t"></div>
+      <div class="v-blatt" id="v-blatt" aria-label="Aufteilung auf A4"></div>
+      <p class="klein">Aufteilung auf A4 (Mindestrand 10 mm)</p>
+    </div>
+  </div>
+</form>
 
 <div class="einst-raster">
 <form method="post" class="block">
@@ -37,5 +119,61 @@
   <label>Bold (.ttf/.otf) <input type="file" name="bold" accept=".ttf,.otf"></label>
   <button name="aktion" value="schrift" class="knopf">Hochladen</button>
 </form>
+
+<div class="block">
+  <h2>Mögliche Dubletten</h2>
+  {% if dubletten %}
+  <p class="klein">Diese Namen kommen mehrfach vor (Gäste ausgenommen). Bitte prüfen und überzählige Einträge löschen.</p>
+  <table class="dubletten-tabelle">
+    {% for gruppe_d in dubletten %}
+    <tr><td><strong>{{ gruppe_d[0].vorname }} {{ gruppe_d[0].nachname }}</strong></td>
+      <td>{% for d in gruppe_d %}<a href="{{ url_for('mitglied', mid=d.id) }}">{{ GRUPPEN[d.gruppe].kurz }}{{ '' if d.aktiv else ' (inaktiv)' }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="klein">Keine doppelten Namen gefunden.</p>{% endif %}
 </div>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id), S = 3.2;  // Vorschau: 3,2 px je mm
+  const zahl = el => parseFloat(String(el.value).replace(',', '.'));
+  const fmt = x => (Math.round(x * 100) / 100).toLocaleString('de-DE');
+  function neu() {
+    const b = zahl($('m-breite')), h = zahl($('m-hoehe')), o = zahl($('m-oben')), u = zahl($('m-unten'));
+    const schild = h - o - u, foto = schild * 15 / 19, name = b - foto - 20;
+    let fehler = '';
+    if (!(b >= 50 && b <= 190)) fehler = 'Die Gesamtbreite muss zwischen 50 und 190 mm liegen.';
+    else if (!(h >= 10 && h <= 100)) fehler = 'Die Gesamthöhe muss zwischen 10 und 100 mm liegen.';
+    else if (!(o >= 0 && u >= 0)) fehler = 'Ränder dürfen nicht negativ sein.';
+    else if (schild < 8) fehler = 'Nach Abzug der Ränder bleiben weniger als 8 mm für das Schild.';
+    else if (name < 25) fehler = 'Bei dieser Breite bleibt zu wenig Platz für den Namen (mindestens 25 mm).';
+    $('m-fehler').hidden = !fehler; $('m-fehler').textContent = fehler;
+    if (fehler) return;
+    const sp = Math.max(1, Math.floor(190 / b)), re = Math.max(1, Math.floor(277 / h));
+    $('e-schild').textContent = fmt(schild) + ' mm';
+    $('e-foto').textContent = fmt(foto) + ' × ' + fmt(schild) + ' mm';
+    $('e-name').textContent = fmt(name) + ' mm breit';
+    $('e-seite').textContent = `${sp} × ${re} = ${sp * re} Schilder`;
+    $('v-schild').style.width = b * S + 'px';
+    $('v-oben').style.height = o * S + 'px'; $('v-unten').style.height = u * S + 'px';
+    $('v-oben-t').textContent = o ? fmt(o) + ' mm' : ''; $('v-unten-t').textContent = u ? fmt(u) + ' mm' : '';
+    $('v-kern').style.height = schild * S + 'px';
+    $('v-kern').style.gridTemplateColumns = `${foto * S}px 1fr ${9.9 * S}px ${10.1 * S}px`;
+    $('v-name').style.fontSize = Math.max(9, 16 * schild / 19 * S / 3.8) + 'px';
+    $('v-breite-t').style.width = b * S + 'px';
+    $('v-breite-t').textContent = fmt(b) + ' × ' + fmt(h) + ' mm';
+    // A4-Blatt
+    const B = 0.6, blatt = $('v-blatt');
+    blatt.style.width = 210 * B + 'px'; blatt.style.height = 297 * B + 'px';
+    const l = (210 - sp * b) / 2, t = (297 - re * h) / 2;
+    blatt.replaceChildren(...Array.from({ length: sp * re }, (_, i) => {
+      const d = document.createElement('div');
+      d.style.cssText = `left:${(l + (i % sp) * b) * B}px;top:${(t + Math.floor(i / sp) * h) * B}px;width:${b * B}px;height:${h * B}px`;
+      return d;
+    }));
+  }
+  ['m-breite', 'm-hoehe', 'm-oben', 'm-unten'].forEach(id => $(id).addEventListener('input', neu));
+  neu();
+}
+</script>
 {% endblock %}
