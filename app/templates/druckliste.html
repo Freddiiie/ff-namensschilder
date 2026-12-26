@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_schild.html" import schild %}
+{% from "_schild.html" import schild with context %}
 {% block titel %}Druckliste{% endblock %}
 {% block content %}
 <section class="band band-druck">
   <div>
     <h1>Druckliste</h1>
-    <p>{{ rows|length }} Schild{{ 'er' if rows|length != 1 }} · {{ ((rows|length + 23) // 24) }} Seite{{ 'n' if (rows|length + 23) // 24 != 1 }} A4</p>
+    <p>{{ rows|length }} Schild{{ 'er' if rows|length != 1 }} · {{ ((rows|length + M.pro_seite - 1) // M.pro_seite) }} Seite{{ 'n' if (rows|length + M.pro_seite - 1) // M.pro_seite != 1 }} A4</p>
   </div>
   {% if rows %}
   <form method="post" action="{{ url_for('druckliste_aendern') }}">
@@ -18,7 +18,7 @@
 <form method="post" action="{{ url_for('druck') }}" target="_blank" class="druck-optionen">
   {% for r in rows %}<input type="hidden" name="ids" value="{{ r.id }}">{% endfor %}
   <label>Leere Felder am Anfang
-    <input type="number" name="leer" value="0" min="0" max="23">
+    <input type="number" name="leer" value="0" min="0" max="{{ M.pro_seite - 1 }}">
     <span class="klein">für einen angefangenen Bogen</span></label>
   <label class="haken"><input type="checkbox" name="markieren" value="1" checked> danach als gedruckt markieren und von der Liste nehmen</label>
   <div class="knoepfe">

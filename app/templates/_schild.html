@@ -1,4 +1,8 @@
-{% macro fs(text) -%}{{ 16 if (text or '')|length <= 13 else [9, (16 * 13 / text|length)|round(1)]|max }}pt{%- endmacro %}
+{# Schriftgröße: wächst mit der Schildhöhe, lange Namen werden passend verkleinert #}
+{% macro fs(text) -%}
+{%- set platz = (13 * M.name / 45)|round(1) -%}
+{{ M.schrift if (text or '')|length <= platz else [9, (M.schrift * platz / text|length)|round(1)]|max }}pt
+{%- endmacro %}
 {% macro bild(name, media, cls='', slot='', ph=false) -%}
 {% if name or ph %}<img class="{{ cls }}" {% if slot %}data-slot="{{ slot }}"{% endif %} src="{{ media ~ name if name else '' }}" alt="">{% endif %}
 {%- endmacro %}

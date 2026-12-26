@@ -1,4 +1,4 @@
-{% from "_schild.html" import schild %}
+{% from "_schild.html" import schild with context %}
 <!doctype html>
 <html lang="de">
 <head>
@@ -6,15 +6,15 @@
 <title>Namensschilder</title>
 <style>
 {% include "_schild.css" %}
-/* Ein Schild zum Ausschneiden: 80 x 22 mm = 1,5 mm Rand + 19 mm Schild + 1,5 mm Rand.
-   12 Reihen x 2 Spalten = 24 Schilder pro A4-Seite, durchgezogene Schnittlinien wie in der Word-Vorlage. */
+/* Ein Schild zum Ausschneiden: Gesamtmaß {{ M.breite }} x {{ M.hoehe }} mm = Rand oben + Schild + Rand unten.
+   {{ M.reihen }} Reihen x {{ M.spalten }} Spalten pro A4-Seite, durchgezogene Schnittlinien wie in der Word-Vorlage. */
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 .seite { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; }
 .seite:last-child { page-break-after: auto; }
-table.bogen { position: absolute; left: 25mm; top: 16.5mm; border-collapse: collapse; table-layout: fixed; width: 160mm; }
-table.bogen > tbody > tr > td { width: 80mm; height: 22mm; padding: 1.5mm 0; vertical-align: top; border: 0.5pt solid #000; }
+table.bogen { position: absolute; left: {{ M.links }}mm; top: {{ M.oben }}mm; border-collapse: collapse; table-layout: fixed; width: {{ M.spalten * M.breite }}mm; }
+table.bogen > tbody > tr > td { width: {{ M.breite }}mm; height: {{ M.hoehe }}mm; padding: {{ M.rand_oben }}mm 0 {{ M.rand_unten }}mm 0; vertical-align: top; border: 0.5pt solid #000; }
 {% if vorschau %}
 html { background: #888; }
 .seite { background: #fff; margin: 10px auto; }
@@ -24,10 +24,10 @@ html { background: #888; }
 </head>
 <body>
 {% if vorschau %}<div class="hinweis">Vorschau – zum Drucken „PDF erzeugen“ nutzen und mit 100 % drucken.</div>{% endif %}
-{% for seite in rows|batch(24) %}
+{% for seite in rows|batch(M.pro_seite) %}
 <div class="seite">
   <table class="bogen"><tbody>
-    {% for paar in seite|batch(2) %}
+    {% for paar in seite|batch(M.spalten) %}
     <tr>{% for r in paar %}<td>{% if r %}{{ schild(r, media, standard_logo) }}{% endif %}</td>{% endfor %}</tr>
     {% endfor %}
   </tbody></table>

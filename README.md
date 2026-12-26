@@ -4,7 +4,9 @@ Kleine Web-App zum Verwalten der Mitglieder von Freiwilliger Feuerwehr, Jugendfe
 und zum gezielten Drucken der Namensschilder im Layout der bisherigen Word-Vorlagen.
 
 * **Getrennte Bereiche** für Feuerwehr (rot), Jugendfeuerwehr (blau/gelb) und Gäste, jeweils mit Schild-Vorschau.
-* **Funktion bei der FF**: Namensfeld weiß (Standard), gelb (Truppführer) oder rot (Gruppenführer).
+* **Funktion bei der FF**: Namensfeld weiß (Standard), gelb (Truppführer) oder rot (Gruppenführer), Schrift immer schwarz.
+* **Dublettenprüfung**: gleiche Person in derselben Gruppe wird beim Anlegen und beim Import erkannt
+  (Gäste ausgenommen). *Einstellungen* zeigt eine Liste möglicher Dubletten.
 * **Druckliste**: Schilder aus allen Bereichen sammeln, dann als PDF drucken.
   Der Filter **„Neu zu drucken“** zeigt alles, was seit dem letzten Druck geändert wurde.
 * **Abzeichen** (Dienstgrade, Maschinist B/C/C1, RH/RS/NS/NA/RA, Jugendflamme, Leistungsspange, Logos) einmal hochladen, dann per Klick zuweisen.
@@ -13,6 +15,10 @@ und zum gezielten Drucken der Namensschilder im Layout der bisherigen Word-Vorla
 * **PDF** mit exakten Maßen wie die Vorlage: Schild 80 × 19 mm mit je 1,5 mm Rand oben und unten (Zuschnitt 80 × 22 mm), Foto 1,5 × 1,9 cm,
   24 Schilder pro A4-Seite mit durchgezogenen Schnittlinien wie in der Word-Vorlage.
   Immer mit **100 % / „Tatsächliche Größe“** drucken.
+* **Druckmaße einstellbar** (*Einstellungen → Druckmaße*): Gesamtbreite, Gesamthöhe, Rand oben und unten.
+  Foto, Schrift und Abzeichen wachsen mit, Spalten und Reihen pro Seite werden automatisch berechnet.
+  „Standard“ setzt auf 80 × 22 mm mit 1,5 mm Rand zurück.
+* Die **Versionsnummer** steht oben links neben dem App-Namen.
 
 Technik: ein Container (Python/Flask, SQLite, WeasyPrint). Alle Daten liegen im Volume `namensschilder-daten`.
 

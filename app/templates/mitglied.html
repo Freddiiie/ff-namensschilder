@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_schild.html" import schild %}
+{% from "_schild.html" import schild with context %}
 {% block titel %}{{ 'Bearbeiten' if m and m.id else 'Neu' }} · {{ GRUPPEN[gr].kurz }}{% endblock %}
 {% block content %}
 {% set leer = {'gruppe': gr, 'vorname': 'Vorname', 'nachname': 'Nachname'} %}
@@ -104,7 +104,7 @@
     <div class="vorschau-box">
       <h3>Vorschau</h3>
       <div class="vorschau-schild" id="vorschau">{{ schild(m or leer, '/media/', standard_logo, ph=true) }}</div>
-      <p class="klein">Originalgröße 8 × 1,9 cm</p>
+      <p class="klein">Originalgröße {{ "%g"|format(M.breite) }} × {{ "%g"|format(M.schild) }} mm</p>
       <label class="haken"><input type="checkbox" name="drucken" value="1" {{ 'checked' if not m or m.in_druckliste }}> auf die Druckliste setzen</label>
       <p class="ungespeichert" id="ungespeichert" hidden>Ungespeicherte Änderungen</p>
       <button class="knopf voll">Speichern</button>
@@ -121,7 +121,8 @@
 
 <script>
 const v = document.getElementById('vorschau');
-function groesse(t) { return t.length <= 13 ? 16 : Math.max(9, Math.round(16 * 13 / t.length * 10) / 10); }
+const SCHRIFT = {{ M.schrift }}, PLATZ = {{ (13 * M.name / 45)|round(1) }};
+function groesse(t) { return t.length <= PLATZ ? SCHRIFT : Math.max(9, Math.round(SCHRIFT * PLATZ / t.length * 10) / 10); }
 document.querySelectorAll('input[data-feld]').forEach(inp => inp.addEventListener('input', () => {
   const td = v.querySelector(`td[data-feld="${inp.dataset.feld}"]`);
   const t = inp.value || (inp.dataset.feld === 'vorname' ? 'Vorname' : 'Nachname');
